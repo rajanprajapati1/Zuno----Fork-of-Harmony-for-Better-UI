@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:zuno/services/permission_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -19,8 +20,11 @@ import '../Home/home_screen_controller.dart';
 import 'package:zuno/ui/utils/theme_controller.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+enum _DownloadFolderChoice { saved, inApp, browse }
+
 class SettingsScreenController extends GetxController {
   late String _supportDir;
+  late final Future<void> _downloadSettingsReady;
   final cacheSongs = false.obs;
   final setBox = Hive.box('AppPrefs');
   final themeModetype = ThemeType.dynamic.obs;
@@ -40,7 +44,7 @@ class SettingsScreenController extends GetxController {
   final downloadLocationPath = "".obs;
 
   /// Ask for a folder every time a download starts.
-  final askDownloadLocation = false.obs;
+  final askDownloadLocation = true.obs;
   final exportLocationPath = "".obs;
   final downloadingFormat = "".obs;
   final autoDownloadFavoriteSongEnabled = false.obs;
@@ -54,9 +58,9 @@ class SettingsScreenController extends GetxController {
 
   @override
   void onInit() {
+    _downloadSettingsReady = _initDownloadSettings();
     _setInitValue();
     if (updateCheckFlag) _checkNewVersion();
-    _createInAppSongDownDir();
     super.onInit();
   }
 
@@ -69,22 +73,27 @@ class SettingsScreenController extends GetxController {
   }
 
   get currentVision => currentVersion;
-  get isCurrentPathsupportDownDir =>
-      "$_supportDir/Music" == downloadLocationPath.toString();
+  bool get isCurrentPathsupportDownDir =>
+      downloadLocationPath.value.isEmpty ||
+      downloadLocationPath.value == _inAppDownloadPath;
   String get supportDirPath => _supportDir;
+  String get _inAppDownloadPath => p.join(_supportDir, 'Music');
 
   _checkNewVersion() {
     newVersionCheck(currentVersion)
         .then((value) => isNewVersionAvailable.value = value);
   }
 
-  Future<String> _createInAppSongDownDir() async {
+  Future<void> _initDownloadSettings() async {
+    askDownloadLocation.value = setBox.get('askDownloadLocation') ?? true;
     _supportDir = (await getApplicationSupportDirectory()).path;
-    final directory = Directory("$_supportDir/Music/");
-    if (!await directory.exists()) {
-      await directory.create(recursive: true);
-    }
-    return "$_supportDir/Music";
+    await Directory(_inAppDownloadPath).create(recursive: true);
+    final saved = setBox.get('downloadLocationPath');
+    downloadLocationPath.value = saved is String &&
+            p.isAbsolute(saved) &&
+            !(GetPlatform.isDesktop && saved.contains("emulated"))
+        ? p.normalize(saved)
+        : _inAppDownloadPath;
   }
 
   Future<void> _setInitValue() async {
@@ -121,17 +130,9 @@ class SettingsScreenController extends GetxController {
     backgroundPlayEnabled.value = setBox.get("backgroundPlayEnabled") ?? true;
     keepScreenAwake.value =
         setBox.get("keepScreenAwake") ?? GetPlatform.isDesktop ? true : false;
-    final downloadPath =
-        setBox.get('downloadLocationPath') ?? await _createInAppSongDownDir();
-    downloadLocationPath.value =
-        (isDesktop && downloadPath.contains("emulated"))
-            ? await _createInAppSongDownDir()
-            : downloadPath;
-
     exportLocationPath.value =
         setBox.get("exportLocationPath") ?? "/storage/emulated/0/Music";
     downloadingFormat.value = setBox.get('downloadingFormat') ?? "m4a";
-    askDownloadLocation.value = setBox.get('askDownloadLocation') ?? false;
     discoverContentType.value = setBox.get('discoverContentType') ?? "QP";
     slidableActionEnabled.value = setBox.get('slidableActionEnabled') ?? true;
     if (setBox.containsKey("piped")) {
@@ -217,35 +218,108 @@ class SettingsScreenController extends GetxController {
     exportLocationPath.value = pickedFolderPath;
   }
 
-  /// Lets the user pick any folder for downloads. Returns true when a
-  /// writable folder was chosen and saved.
-  Future<bool> setDownloadLocation() async {
-    if (!await PermissionService.getExtStoragePermission()) {
-      return false;
+  /// Sets the default used by downloads and automatic saves.
+  Future<void> setDownloadLocation() async {
+    await _downloadSettingsReady;
+    final path = await _pickDownloadFolder(downloadLocationPath.value);
+    if (path == null) return;
+    await setBox.put('downloadLocationPath', path);
+    downloadLocationPath.value = path;
+  }
+
+  Future<String?> resolveDownloadLocation({required bool automatic}) async {
+    await _downloadSettingsReady;
+    final saved = downloadLocationPath.value;
+    if (automatic || !askDownloadLocation.value) {
+      if (await _canWriteDownloadFolder(saved)) return saved;
+      if (automatic) return null;
     }
 
-    final String? pickedFolderPath = await FilePicker.platform
-        .getDirectoryPath(dialogTitle: "Select downloads folder");
-    if (pickedFolderPath == '/' || pickedFolderPath == null) {
-      return false;
+    final choice = await Get.dialog<_DownloadFolderChoice>(
+      SimpleDialog(
+        title: const Text('Save downloads to'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Get.back(result: _DownloadFolderChoice.saved),
+            child: Text(saved == _inAppDownloadPath ? 'Inside Zuno' : saved),
+          ),
+          if (saved != _inAppDownloadPath)
+            SimpleDialogOption(
+              onPressed: () => Get.back(result: _DownloadFolderChoice.inApp),
+              child: const Text('Inside Zuno'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Get.back(result: _DownloadFolderChoice.browse),
+            child: const Text('Choose folder…'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Get.back(),
+            child: Text('cancel'.tr),
+          ),
+        ],
+      ),
+    );
+    switch (choice) {
+      case _DownloadFolderChoice.saved:
+        return await _checkDownloadFolder(saved) ? saved : null;
+      case _DownloadFolderChoice.inApp:
+        return await _checkDownloadFolder(_inAppDownloadPath)
+            ? _inAppDownloadPath
+            : null;
+      case _DownloadFolderChoice.browse:
+        return _pickDownloadFolder(saved);
+      case null:
+        return null;
     }
+  }
 
-    // make sure we can actually write there before saving it
+  Future<String?> _pickDownloadFolder(String initialDirectory) async {
     try {
-      final probe = File("$pickedFolderPath/.zuno_write_test");
-      await probe.writeAsString("ok");
-      await probe.delete();
+      final selection = await FilePicker.platform.getDirectoryPath(
+        dialogTitle: 'Select downloads folder',
+        initialDirectory: initialDirectory,
+      );
+      if (selection == null) return null;
+      final path = p.normalize(selection);
+      return await _checkDownloadFolder(path) ? path : null;
     } catch (_) {
-      Get.snackbar("Can't save here",
-          "Zuno can't write to that folder. Pick another one, like Music or Download.",
-          snackPosition: SnackPosition.BOTTOM,
-          margin: const EdgeInsets.all(12));
+      _showDownloadFolderError();
+      return null;
+    }
+  }
+
+  Future<bool> _checkDownloadFolder(String path) async {
+    if (p.isAbsolute(path) && p.dirname(path) != path) {
+      if (await _canWriteDownloadFolder(path)) return true;
+      if (GetPlatform.isAndroid && path != _inAppDownloadPath) {
+        if (!await PermissionService.getExtStoragePermission()) return false;
+        if (await _canWriteDownloadFolder(path)) return true;
+      }
+    }
+    _showDownloadFolderError();
+    return false;
+  }
+
+  Future<bool> _canWriteDownloadFolder(String path) async {
+    if (!p.isAbsolute(path) || p.dirname(path) == path) return false;
+    try {
+      final directory = Directory(path);
+      if (path == _inAppDownloadPath) await directory.create(recursive: true);
+      final probe = await directory.createTemp('.zuno-write-');
+      await probe.delete();
+      return true;
+    } on FileSystemException {
       return false;
     }
+  }
 
-    setBox.put("downloadLocationPath", pickedFolderPath);
-    downloadLocationPath.value = pickedFolderPath;
-    return true;
+  void _showDownloadFolderError() {
+    Get.snackbar(
+      "Can't save here",
+      'Choose a writable folder or save inside Zuno.',
+      snackPosition: SnackPosition.BOTTOM,
+      margin: const EdgeInsets.all(12),
+    );
   }
 
   void toggleAskDownloadLocation(bool val) {
@@ -270,10 +344,10 @@ class SettingsScreenController extends GetxController {
     } catch (e) {}
   }
 
-  void resetDownloadLocation() {
-    final defaultPath = "$_supportDir/Music";
-    setBox.put("downloadLocationPath", defaultPath);
-    downloadLocationPath.value = defaultPath;
+  Future<void> resetDownloadLocation() async {
+    await _downloadSettingsReady;
+    await setBox.put('downloadLocationPath', _inAppDownloadPath);
+    downloadLocationPath.value = _inAppDownloadPath;
   }
 
   void onThemeChange(dynamic val) {

@@ -27,11 +27,13 @@ import 'package:zuno/services/stream_service.dart';
 //   }
 // }
 
-Future<Map<String, dynamic>> getStreamInfo(String songId, dynamic token) async {
+Future<Map<String, dynamic>> getStreamInfo(String songId, dynamic token,
+    {String? visitorData}) async {
   if (songId.length == 15 && songId.startsWith("MPED")) {
     songId = songId.substring(4);
   }
   BackgroundIsolateBinaryMessenger.ensureInitialized(token);
-  final playerResponse = (await StreamProvider.fetch(songId));
+  final playerResponse =
+      (await StreamProvider.fetch(songId, visitorData: visitorData));
   return playerResponse.hmStreamingData;
 }

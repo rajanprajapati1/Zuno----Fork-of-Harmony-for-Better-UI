@@ -7,6 +7,7 @@ import 'package:zuno/ui/screens/Artists/artist_screen.dart';
 import 'package:zuno/ui/screens/Home/home_screen.dart';
 
 import 'screens/Album/album_screen.dart';
+import 'screens/Explore/explore_screen.dart';
 import 'screens/Playlist/playlist_screen.dart';
 import 'screens/Search/search_result_screen.dart';
 import 'screens/Search/search_screen.dart';
@@ -21,6 +22,8 @@ class ScreenNavigationSetup {
   static const artistScreen = '/artistScreen';
   static const albumScreen = '/albumScreen';
   static const playlistScreen = '/playlistScreen';
+  static const exploreScreen = '/exploreScreen';
+  static const browseSectionScreen = '/browseSectionScreen';
 }
 
 class ScreenNavigation extends StatelessWidget {
@@ -70,6 +73,24 @@ class ScreenNavigation extends StatelessWidget {
               return GetPageRoute(
                   page: () => ArtistScreen(
                         key: Key(id),
+                      ),
+                  settings: settings);
+
+            case ScreenNavigationSetup.exploreScreen:
+              final initialTab = settings.arguments is int
+                  ? settings.arguments as int
+                  : 0;
+              return GetPageRoute(
+                  page: () => ExploreScreen(initialTab: initialTab),
+                  settings: settings);
+
+            case ScreenNavigationSetup.browseSectionScreen:
+              final args = settings.arguments as Map<String, dynamic>? ?? {};
+              return GetPageRoute(
+                  page: () => BrowseSectionScreen(
+                        title: (args['title'] ?? 'Browse').toString(),
+                        browseId: (args['browseId'] ?? '').toString(),
+                        params: args['params']?.toString(),
                       ),
                   settings: settings);
             

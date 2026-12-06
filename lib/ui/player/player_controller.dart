@@ -21,6 +21,10 @@ import '../screens/Home/home_screen_controller.dart';
 import '../widgets/sliding_up_panel.dart';
 import 'package:zuno/models/durationstate.dart';
 import 'package:zuno/services/music_service.dart';
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:media_kit_video/media_kit_video.dart';
+import 'package:zuno/services/music_video_service.dart';
+import 'package:zuno/services/stream_service.dart';
 
 class PlayerController extends GetxController
     with GetSingleTickerProviderStateMixin {
@@ -142,6 +146,12 @@ class PlayerController extends GetxController
         CurvedAnimation(
             parent: gesturePlayerStateAnimationController!,
             curve: Curves.easeIn));
+
+    ever(currentSong, (MediaItem? song) {
+      if (isVideoMode.isTrue && song != null && _videoLoadedSongId != song.id) {
+        _loadVideoForSong(song);
+      }
+    });
   }
 
   void _setInitLyricsMode() {
@@ -766,31 +776,47 @@ class PlayerController extends GetxController
 
   Future<void> showLyrics() async {
     showLyricsflag.value = !showLyricsflag.value;
-    if ((lyrics["synced"].isEmpty && lyrics['plainLyrics'].isEmpty) &&
+    final song = currentSong.value;
+    if (song == null) return;
+    if (((lyrics["synced"]?.toString() ?? "").isEmpty &&
+            (lyrics['plainLyrics']?.toString() ?? "").isEmpty) &&
         showLyricsflag.value) {
+      final songId = song.id;
       isLyricsLoading.value = true;
       try {
         final Map<String, dynamic>? lyricsR =
             await SyncedLyricsService.getSyncedLyrics(
-                currentSong.value!, progressBarStatus.value.total.inSeconds);
+                song, progressBarStatus.value.total.inSeconds);
+        if (currentSong.value?.id != songId) return;
         if (lyricsR != null) {
           lyrics.value = lyricsR;
           isLyricsLoading.value = false;
           return;
         }
         final related = await _musicServices.getWatchPlaylist(
-            videoId: currentSong.value!.id, onlyRelated: true);
+            videoId: songId, onlyRelated: true);
+        if (currentSong.value?.id != songId) return;
         final relatedLyricsId = related['lyrics'];
         if (relatedLyricsId != null) {
           final lyrics_ = await _musicServices.getLyrics(relatedLyricsId);
-          lyrics.value = {"synced": "", "plainLyrics": lyrics_};
+          if (currentSong.value?.id != songId) return;
+          lyrics.value = {
+            "synced": "",
+            "plainLyrics": (lyrics_?.toString().isNotEmpty ?? false)
+                ? lyrics_
+                : "NA"
+          };
         } else {
           lyrics.value = {"synced": "", "plainLyrics": "NA"};
         }
       } catch (e) {
-        lyrics.value = {"synced": "", "plainLyrics": "NA"};
+        if (currentSong.value?.id == songId) {
+          lyrics.value = {"synced": "", "plainLyrics": "NA"};
+        }
       }
-      isLyricsLoading.value = false;
+      if (currentSong.value?.id == songId) {
+        isLyricsLoading.value = false;
+      }
     }
   }
 
@@ -881,8 +907,106 @@ class PlayerController extends GetxController
       ));
   }
 
+  // Video Mode (Audio / Music Video toggle)
+  final isVideoMode = false.obs;
+  final isVideoLoading = false.obs;
+  final videoError = RxnString();
+  mk.Player? _videoPlayer;
+  VideoController? videoController;
+  MusicVideoCounterpart? _activeCounterpart;
+  String? _videoLoadedSongId;
+
+  Future<void> toggleVideoMode() async {
+    if (isVideoMode.isTrue) {
+      await _exitVideoMode(resumeAudio: true);
+      return;
+    }
+    final song = currentSong.value;
+    if (song == null) return;
+    isVideoMode.value = true;
+    await _loadVideoForSong(song);
+  }
+
+  Future<void> _loadVideoForSong(MediaItem song) async {
+    isVideoLoading.value = true;
+    videoError.value = null;
+    try {
+      mk.MediaKit.ensureInitialized();
+      _videoPlayer ??= mk.Player();
+      videoController ??= VideoController(_videoPlayer!);
+
+      final audioPosMs = progressBarStatus.value.current.inMilliseconds;
+      if (buttonState.value == PlayButtonState.playing) {
+        pause();
+      }
+
+      final counterpart = await MusicVideoService.resolveCounterpart(
+        song.id,
+        title: song.title,
+        artist: song.artist,
+      );
+      if (currentSong.value?.id != song.id || !isVideoMode.value) return;
+
+      final targetId = counterpart?.targetVideoId ?? song.id;
+      final url = await StreamProvider.fetchVideoUrl(
+        targetId,
+        visitorData: Hive.box('AppPrefs').get('visitorId')?.toString(),
+      );
+      if (currentSong.value?.id != song.id || !isVideoMode.value) return;
+
+      if (url == null || url.isEmpty) {
+        videoError.value = 'Music video unavailable';
+        isVideoLoading.value = false;
+        return;
+      }
+
+      _activeCounterpart = counterpart;
+      _videoLoadedSongId = song.id;
+      await _videoPlayer!.open(
+        mk.Media(url, httpHeaders: {'User-Agent': StreamProvider.visionOsUa}),
+        play: false,
+      );
+      final mappedMs =
+          counterpart?.positionMap?.mapPosition(audioPosMs) ?? audioPosMs;
+      if (mappedMs > 0) {
+        await _videoPlayer!.seek(Duration(milliseconds: mappedMs));
+      }
+      await _videoPlayer!.play();
+    } catch (e) {
+      videoError.value = 'Failed to load video';
+    } finally {
+      if (currentSong.value?.id == song.id) {
+        isVideoLoading.value = false;
+      }
+    }
+  }
+
+  Future<void> _exitVideoMode({bool resumeAudio = true}) async {
+    isVideoMode.value = false;
+    isVideoLoading.value = false;
+    videoError.value = null;
+    int? mappedAudioMs;
+    final player = _videoPlayer;
+    if (player != null) {
+      final videoMs = player.state.position.inMilliseconds;
+      mappedAudioMs =
+          _activeCounterpart?.positionMap?.reversed().mapPosition(videoMs) ??
+              videoMs;
+      await player.pause();
+    }
+    _activeCounterpart = null;
+    _videoLoadedSongId = null;
+    if (resumeAudio && currentSong.value != null) {
+      if (mappedAudioMs != null && mappedAudioMs > 0) {
+        seek(Duration(milliseconds: mappedAudioMs));
+      }
+      play();
+    }
+  }
+
   @override
   void dispose() {
+    _videoPlayer?.dispose();
     _audioHandler.customAction('dispose');
     keyboardSubscription.cancel();
     scrollController.dispose();

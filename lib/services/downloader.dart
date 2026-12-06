@@ -12,7 +12,6 @@ import '../ui/screens/Playlist/playlist_screen_controller.dart';
 import 'package:zuno/services/stream_service.dart';
 import 'package:zuno/services/webview_downloader.dart';
 import '../ui/widgets/snackbar.dart';
-import 'package:zuno/services/permission_service.dart';
 import '../ui/screens/Settings/settings_screen_controller.dart';
 import 'package:zuno/utils/helper.dart';
 import 'package:zuno/models/media_Item_builder.dart';
@@ -20,10 +19,20 @@ import '../ui/screens/Library/library_controller.dart';
 import 'music_service.dart';
 //import '../models/thumbnail.dart' as th;
 
+class _DownloadRequest {
+  _DownloadRequest(this.songs, this.directory, {this.playlistId})
+      : remaining = [...songs];
+
+  final List<MediaItem> songs;
+  final String directory;
+  final String? playlistId;
+  final List<MediaItem> remaining;
+}
+
 class Downloader extends GetxService {
   final _dio = Dio(BaseOptions(
       connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 15)));  
+      receiveTimeout: const Duration(seconds: 15)));
   MediaItem? currentSong;
   RxMap<String, List<MediaItem>> playlistQueue =
       <String, List<MediaItem>>{}.obs;
@@ -34,129 +43,111 @@ class Downloader extends GetxService {
 
   RxList<MediaItem> songQueue = <MediaItem>[].obs;
 
-  Future<bool> checkPermissionNDir({bool automatic = false}) async {
-    final settingsScreenController = Get.find<SettingsScreenController>();
+  final _pendingDownloads = <_DownloadRequest>[];
+  _DownloadRequest? _activeDownload;
+  Future<String?>? _folderPrompt;
 
-    // "Ask where to save": pick the folder for this download
-    if (!automatic &&
-        settingsScreenController.askDownloadLocation.isTrue &&
-        !GetPlatform.isIOS &&
-        !await settingsScreenController.setDownloadLocation()) {
-      return false;
-    }
+  Future<String?> _chooseDirectory({required bool automatic}) async {
+    final settings = Get.find<SettingsScreenController>();
+    if (automatic) return settings.resolveDownloadLocation(automatic: true);
 
-    if (!settingsScreenController.isCurrentPathsupportDownDir &&
-        !await PermissionService.getExtStoragePermission()) {
-      return false;
+    final prompt =
+        _folderPrompt ??= settings.resolveDownloadLocation(automatic: false);
+    try {
+      return await prompt;
+    } finally {
+      if (identical(_folderPrompt, prompt)) _folderPrompt = null;
     }
-
-    final dirPath =
-        Get.find<SettingsScreenController>().downloadLocationPath.string;
-    final directory = Directory(dirPath);
-    if (!await directory.exists()) {
-      await directory.create(recursive: true);
-    }
-    return true;
   }
 
   Future<void> downloadPlaylist(
       String playlistId, List<MediaItem> songList) async {
-    if (!(await checkPermissionNDir())) return;
-
-    // for toggle between downloading request & cancelling
-    if (playlistQueue.containsKey(playlistId)) {
-      songQueue.removeWhere((element) => songList.contains(element));
-      playlistQueue.remove(playlistId);
+    final queued = playlistQueue.remove(playlistId);
+    if (queued != null) {
+      final request = _pendingDownloads.firstWhereOrNull(
+            (request) => identical(request.songs, queued),
+          ) ??
+          _activeDownload;
+      if (request != null && identical(request.songs, queued)) {
+        _pendingDownloads.remove(request);
+        for (final song in request.remaining) {
+          songQueue.remove(song);
+        }
+        request.remaining.clear();
+      }
       return;
     }
 
-    playlistQueue[playlistId] = songList;
-    songQueue.addAll(songList);
+    if (songList.isEmpty) return;
+    final directory = await _chooseDirectory(automatic: false);
+    if (directory == null || playlistQueue.containsKey(playlistId)) return;
 
-    if (isJobRunning.isFalse) {
-      await triggerDownloadingJob();
-    }
+    final request =
+        _DownloadRequest(List.of(songList), directory, playlistId: playlistId);
+    playlistQueue[playlistId] = request.songs;
+    await _enqueue(request);
   }
 
-  /// [automatic] downloads (e.g. auto-download of liked songs) never ask for
-  /// a folder; they use the saved download location.
   Future<void> download(MediaItem? song,
       {List<MediaItem>? songList, bool automatic = false}) async {
-    if (!(await checkPermissionNDir(automatic: automatic))) return;
-    if (songList != null) {
-      songQueue.addAll(songList);
-    } else {
-      songQueue.add(song!);
-    }
-    if (isJobRunning.isFalse) {
-      await triggerDownloadingJob();
-    }
+    final songs = songList ?? [if (song != null) song];
+    if (songs.isEmpty) return;
+    final directory = await _chooseDirectory(automatic: automatic);
+    if (directory == null) return;
+    await _enqueue(_DownloadRequest(List.of(songs), directory));
   }
 
-  Future<void> triggerDownloadingJob() async {
-    //check if playlist download in queue => download playlistsongs else download from general songs queue
-    if (playlistQueue.isNotEmpty) {
-      isJobRunning.value = true;
-      for (String playlistId in playlistQueue.keys.toList()) {
-        //checked in case download cancel request
-        if (playlistQueue.containsKey(playlistId)) {
-          currentPlaylistId.value = playlistId;
-          final finished = await downloadSongList(
-              (playlistQueue[playlistId]!).toList(),
-              isPlaylist: true);
-          if (Get.isRegistered<PlaylistScreenController>(
-                  tag: Key(playlistId).hashCode.toString()) &&
-              playlistQueue.containsKey(playlistId)) {
-            Get.find<PlaylistScreenController>(
-                    tag: Key(playlistId).hashCode.toString())
-                .isDownloaded
-                .value = finished;
-          }
-          // in case of album
-          else if (Get.isRegistered<AlbumScreenController>(
-                  tag: Key(playlistId).hashCode.toString()) &&
-              playlistQueue.containsKey(playlistId)) {
-            Get.find<AlbumScreenController>(
-                    tag: Key(playlistId).hashCode.toString())
-                .isDownloaded
-                .value = finished;
+  Future<void> _enqueue(_DownloadRequest request) async {
+    _pendingDownloads.add(request);
+    songQueue.addAll(request.songs);
+    if (isJobRunning.isTrue) return;
+
+    isJobRunning.value = true;
+    try {
+      while (_pendingDownloads.isNotEmpty) {
+        final playlistIndex = _pendingDownloads.indexWhere(
+          (request) => request.playlistId != null,
+        );
+        final next = _pendingDownloads.removeAt(
+          playlistIndex < 0 ? 0 : playlistIndex,
+        );
+        _activeDownload = next;
+        final playlistId = next.playlistId;
+        currentPlaylistId.value = playlistId ?? '';
+        final finished = await _downloadSongs(next);
+        if (playlistId != null &&
+            identical(playlistQueue[playlistId], next.songs)) {
+          final tag = Key(playlistId).hashCode.toString();
+          if (Get.isRegistered<PlaylistScreenController>(tag: tag)) {
+            Get.find<PlaylistScreenController>(tag: tag).isDownloaded.value =
+                finished;
+          } else if (Get.isRegistered<AlbumScreenController>(tag: tag)) {
+            Get.find<AlbumScreenController>(tag: tag).isDownloaded.value =
+                finished;
           }
           playlistQueue.remove(playlistId);
         }
-        currentPlaylistId.value = "";
         playlistDownloadingProgress.value = 0;
+        currentPlaylistId.value = '';
       }
-    } else {
-      isJobRunning.value = true;
-      await downloadSongList(songQueue.toList());
-    }
-
-    if (songQueue.isNotEmpty) {
-      await triggerDownloadingJob();
-    } else {
+    } finally {
+      _activeDownload = null;
       isJobRunning.value = false;
       currentSong = null;
     }
   }
 
-  Future<bool> downloadSongList(List<MediaItem> jobSongList,
-      {bool isPlaylist = false}) async {
+  Future<bool> _downloadSongs(_DownloadRequest request) async {
     var finished = true;
-    for (MediaItem song in jobSongList) {
-      // intrrupt downloading task in case of playlist download cancel request
-      if (isPlaylist && !playlistQueue.containsKey(currentPlaylistId.value)) {
-        currentPlaylistId.value = "";
-        playlistDownloadingProgress.value = 0;
-        return false;
-      }
-
+    while (request.remaining.isNotEmpty) {
+      final song = request.remaining.removeAt(0);
       final record = Hive.box("SongDownloads").get(song.id);
       final path = record is Map ? record["url"] : null;
       if (path is! String || !await File(path).exists()) {
         currentSong = song;
         songDownloadingProgress.value = 0;
         try {
-          await writeFileStream(song);
+          await writeFileStream(song, directory: request.directory);
         } catch (error) {
           finished = false;
           final context = Get.context;
@@ -174,20 +165,23 @@ class Downloader extends GetxService {
       }
       songQueue.remove(song);
       //for playlist downloading counter update
-      if (isPlaylist) {
-        playlistDownloadingProgress.value = jobSongList.indexOf(song) + 1;
+      if (request.playlistId != null &&
+          identical(playlistQueue[request.playlistId], request.songs)) {
+        playlistDownloadingProgress.value =
+            request.songs.length - request.remaining.length;
       }
     }
     return finished;
   }
 
-  Future<void> writeFileStream(MediaItem song) async {
+  Future<void> writeFileStream(MediaItem song,
+      {required String directory}) async {
     final settingsScreenController = Get.find<SettingsScreenController>();
     final preferred =
         settingsScreenController.downloadingFormat.string == 'opus'
             ? Codec.opus
             : Codec.mp4a;
-    final dirPath = settingsScreenController.downloadLocationPath.string;
+    final dirPath = directory;
     final invalid = RegExp(r'[\x00-\x1f/\\:*?"<>|]');
     final title = song.title.replaceAll(invalid, '').trim();
     final artist = (song.artist ?? '').replaceAll(invalid, '').trim();
@@ -218,11 +212,12 @@ class Downloader extends GetxService {
         downloaded = audio;
         break;
       }
+      final overlayContext = Get.overlayContext ?? Get.context;
       if (downloaded == null &&
           (GetPlatform.isAndroid || GetPlatform.isIOS || GetPlatform.isMacOS) &&
-          Get.context != null) {
+          overlayContext != null) {
         final ext = await downloadWithWebView(
-          Get.context!,
+          overlayContext,
           song.id,
           partial,
           onProgress: (count, total) {
@@ -387,6 +382,40 @@ class Downloader extends GetxService {
 
 Future<void> downloadAudioFile(Dio client, Audio audio, File destination,
     ProgressCallback progress) async {
+  if (audio.size > 0 && audio.url.contains('c=VISIONOS')) {
+    const chunk = 512 * 1024;
+    const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 '
+        '(KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+    final sink = destination.openWrite();
+    var received = 0;
+    try {
+      for (var start = 0; start < audio.size; start += chunk) {
+        final end =
+            (start + chunk - 1) < audio.size ? (start + chunk - 1) : (audio.size - 1);
+        final res = await client.get<List<int>>(
+          audio.url,
+          options: Options(
+            responseType: ResponseType.bytes,
+            headers: {'User-Agent': ua, 'Range': 'bytes=$start-$end'},
+          ),
+        );
+        final data = res.data;
+        if (data == null || data.isEmpty) {
+          throw const FormatException('Incomplete audio response');
+        }
+        sink.add(data);
+        received += data.length;
+        progress(received, audio.size);
+      }
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
+    if (await destination.length() != audio.size) {
+      throw const FormatException('Incomplete audio response');
+    }
+    return;
+  }
   final result = await client.download(audio.url, destination.path,
       onReceiveProgress: progress);
   final bytes = await destination.length();

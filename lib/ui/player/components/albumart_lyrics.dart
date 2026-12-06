@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 
 import 'package:zuno/ui/player/components/lyrics_widget.dart';
 import 'package:zuno/ui/player/player_controller.dart';
@@ -48,11 +49,91 @@ class AlbumArtNLyrics extends StatelessWidget {
                     playerController.prev();
                   }
                 },
-                child: ImageWidget(
-                  size: playerArtImageSize,
-                  song: playerController.currentSong.value!,
-                  isPlayerArtImage: true,
-                ),
+                child: Obx(() {
+                  if (playerController.isVideoMode.isTrue) {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: playerArtImageSize,
+                        height: playerArtImageSize,
+                        color: Colors.black,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            if (playerController.videoController != null)
+                              Video(
+                                controller: playerController.videoController!,
+                                fit: BoxFit.contain,
+                              ),
+                            if (playerController.isVideoLoading.isTrue)
+                              const CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            if (playerController.videoError.value != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.black87,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  playerController.videoError.value!,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return ImageWidget(
+                    size: playerArtImageSize,
+                    song: playerController.currentSong.value!,
+                    isPlayerArtImage: true,
+                  );
+                }),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Obx(() {
+                  final videoOn = playerController.isVideoMode.isTrue;
+                  return Material(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: playerController.toggleVideoMode,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              videoOn
+                                  ? Icons.music_note_rounded
+                                  : Icons.ondemand_video_rounded,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              videoOn ? 'Audio' : 'Video',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
               ),
               Obx(() => playerController.showLyricsflag.isTrue
                   ? InkWell(

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/services/tmdb_service.dart';
 import 'package:zuno/ui/screens/Movies/movie_detail_screen.dart';
+import 'package:zuno/ui/utils/brand.dart';
+import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/widgets/movie_card.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 
@@ -30,11 +33,13 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
   Future<void> _loadGenres() async {
     try {
       final genres = await _tmdbService.getGenres();
+      if (!mounted) return;
       setState(() {
         _genres = genres;
         _isLoadingGenres = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoadingGenres = false);
     }
   }
@@ -46,11 +51,13 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
     });
     try {
       final movies = await _tmdbService.getMoviesByGenre(genre.id);
+      if (!mounted) return;
       setState(() {
         _movies = movies;
         _isLoadingMovies = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoadingMovies = false);
     }
   }
@@ -58,21 +65,17 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF0E0B0B),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Title
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
               child: Text(
                 'Browse by Genre',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: headerFont(size: 34, color: Colors.white),
               ),
             ),
 
@@ -81,12 +84,12 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
               const Padding(
                 padding: EdgeInsets.all(20),
                 child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFFE50914)),
+                  child: CircularProgressIndicator(color: kAccent),
                 ),
               )
             else
               SizedBox(
-                height: 50,
+                height: 46,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -95,36 +98,37 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                     final genre = _genres[index];
                     final isSelected = _selectedGenre?.id == genre.id;
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 2),
                       child: TVFocusWrapper(
                         onTap: () => _selectGenre(genre),
-                        borderRadius: BorderRadius.circular(20),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFFE50914)
-                                : Colors.grey[850],
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isSelected
-                                  ? const Color(0xFFE50914)
-                                  : Colors.grey[700]!,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              genre.name,
-                              style: TextStyle(
+                        borderRadius: BorderRadius.circular(100),
+                        child: PressScale(
+                          child: AnimatedContainer(
+                            duration: Motion.fast,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected ? kAccent : kSheetSurface,
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
                                 color: isSelected
-                                    ? Colors.white
-                                    : Colors.grey[300],
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                fontSize: 13,
+                                    ? kAccent
+                                    : Colors.white.withValues(alpha: 0.1),
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                genre.name,
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Colors.white.withValues(alpha: 0.7),
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                           ),
@@ -143,29 +147,50 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.category,
-                              color: Colors.grey[700], size: 60),
-                          const SizedBox(height: 12),
-                          Text('Select a genre to browse',
-                              style: TextStyle(
-                                  color: Colors.grey[600], fontSize: 16)),
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: kSheetSurface,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.08),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.category_rounded,
+                              color: kAccent.withValues(alpha: 0.8),
+                              size: 44,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'Select a genre to browse',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white.withValues(alpha: 0.55),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ],
                       ),
                     )
                   : _isLoadingMovies
                       ? const Center(
-                          child: CircularProgressIndicator(
-                              color: Color(0xFFE50914)),
+                          child: CircularProgressIndicator(color: kAccent),
                         )
                       : _movies.isEmpty
                           ? Center(
-                              child: Text('No movies found',
-                                  style: TextStyle(
-                                      color: Colors.grey[600], fontSize: 16)),
+                              child: Text(
+                                'No movies found',
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                  fontSize: 15,
+                                ),
+                              ),
                             )
                           : GridView.builder(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 8),
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 8, 16, 90),
                               gridDelegate:
                                   const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 160,

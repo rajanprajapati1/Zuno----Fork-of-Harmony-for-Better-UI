@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:zuno/models/movie.dart';
+import 'package:zuno/services/movie_stream_service.dart';
 import 'package:zuno/services/tmdb_service.dart';
 
 class MovieHomeController extends GetxController {
@@ -10,7 +11,12 @@ class MovieHomeController extends GetxController {
   final topRatedMovies = <Movie>[].obs;
   final nowPlayingMovies = <Movie>[].obs;
   final upcomingMovies = <Movie>[].obs;
+  final indianMovies = <Movie>[].obs;
   final genres = <Genre>[].obs;
+
+  final selectedGenreId = RxnInt();
+  final genreMovies = <Movie>[].obs;
+  final isLoadingGenre = false.obs;
 
   final isLoading = true.obs;
   final selectedTabIndex = 0.obs;
@@ -21,6 +27,10 @@ class MovieHomeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    if (!Get.isRegistered<MovieStreamService>()) {
+      Get.put(MovieStreamService());
+    }
+    Get.find<MovieStreamService>().ensureInitialized();
     loadContent();
   }
 
@@ -33,12 +43,40 @@ class MovieHomeController extends GetxController {
         _loadTopRated(),
         _loadNowPlaying(),
         _loadUpcoming(),
+        _loadIndian(),
         _loadGenres(),
       ]);
     } catch (e) {
       printError(info: 'Error loading movie content: $e');
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  Future<void> selectGenre(int? genreId) async {
+    if (genreId == null) {
+      selectedGenreId.value = null;
+      genreMovies.clear();
+      isLoadingGenre.value = false;
+      return;
+    }
+
+    selectedGenreId.value = genreId;
+    isLoadingGenre.value = true;
+    try {
+      final movies = await _tmdbService.getMoviesByGenre(genreId);
+      if (selectedGenreId.value == genreId) {
+        genreMovies.value = movies;
+      }
+    } catch (e) {
+      printError(info: 'Error loading movies for genre $genreId: $e');
+      if (selectedGenreId.value == genreId) {
+        genreMovies.clear();
+      }
+    } finally {
+      if (selectedGenreId.value == genreId || selectedGenreId.value == null) {
+        isLoadingGenre.value = false;
+      }
     }
   }
 
@@ -60,6 +98,10 @@ class MovieHomeController extends GetxController {
 
   Future<void> _loadUpcoming() async {
     upcomingMovies.value = await _tmdbService.getUpcoming();
+  }
+
+  Future<void> _loadIndian() async {
+    indianMovies.value = await _tmdbService.discoverMovies();
   }
 
   Future<void> _loadGenres() async {

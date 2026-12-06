@@ -45,7 +45,11 @@ class MusicServices extends getx.GetxService {
     super.onInit();
   }
 
-  final dio = Dio();
+  final dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 8),
+    receiveTimeout: const Duration(seconds: 12),
+    sendTimeout: const Duration(seconds: 8),
+  ));
 
   Future<void> init() async {
     //check visitor id in data base, if not generate one , set lang code
@@ -63,6 +67,7 @@ class MusicServices extends getx.GetxService {
       final visitorData = appPrefsBox.get("visitorId");
       if (visitorData != null && !isExpired(epoch: visitorData['exp'])) {
         _headers['X-Goog-Visitor-Id'] = visitorData['id'];
+        _context['context']['client']['visitorData'] = visitorData['id'];
         appPrefsBox.put("visitorId", {
           'id': visitorData['id'],
           'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 2590200
@@ -75,6 +80,7 @@ class MusicServices extends getx.GetxService {
     final visitorId = await genrateVisitorId();
     if (visitorId != null) {
       _headers['X-Goog-Visitor-Id'] = visitorId;
+      _context['context']['client']['visitorData'] = visitorId;
       printINFO("New Visitor id generated ($visitorId)");
       appPrefsBox.put("visitorId", {
         'id': visitorId,
@@ -83,8 +89,9 @@ class MusicServices extends getx.GetxService {
       return;
     }
     // not able to generate in that case
-    _headers['X-Goog-Visitor-Id'] =
-        visitorId ?? "CgttN24wcmd5UzNSWSi2lvq2BjIKCgJKUBIEGgAgYQ%3D%3D";
+    const fallbackVisitorId = "CgttN24wcmd5UzNSWSi2lvq2BjIKCgJKUBIEGgAgYQ%3D%3D";
+    _headers['X-Goog-Visitor-Id'] = fallbackVisitorId;
+    _context['context']['client']['visitorData'] = fallbackVisitorId;
   }
 
   set hlCode(String code) {
@@ -109,7 +116,7 @@ class MusicServices extends getx.GetxService {
   }
 
   Future<Response> _sendRequest(String action, Map<dynamic, dynamic> data,
-      {additionalParams = ""}) async {
+      {additionalParams = "", int retries = 0}) async {
     //print("$baseUrl$action$fixedParms$additionalParams          data:$data");
     try {
       final response =
@@ -121,8 +128,11 @@ class MusicServices extends getx.GetxService {
 
       if (response.statusCode == 200) {
         return response;
+      } else if (retries < 1) {
+        return await _sendRequest(action, data,
+            additionalParams: additionalParams, retries: retries + 1);
       } else {
-        return _sendRequest(action, data, additionalParams: additionalParams);
+        throw NetworkError();
       }
     } on DioException catch (e) {
       printINFO("Error $e");
@@ -1007,6 +1017,166 @@ class MusicServices extends getx.GetxService {
     } catch (e) {
       rethrow;
     }
+  }
+
+  /// Fetch YouTube Music Explore (`FEmusic_explore`): navigation buttons
+  /// (New releases, Charts, Moods & genres) plus carousels (New releases,
+  /// Trending, etc.).
+  Future<Map<String, dynamic>> getExplore() async {
+    final data = Map<String, dynamic>.from(_context);
+    data['browseId'] = 'FEmusic_explore';
+    final response = (await _sendRequest('browse', data)).data;
+    final rows = nav(response, single_column_tab + section_list);
+    final sections = rows is List ? parseMixedContent(rows) : <Map<String, dynamic>>[];
+
+    final buttons = <Map<String, dynamic>>[];
+    if (rows is List) {
+      for (final row in rows) {
+        final grid = row is Map ? row['gridRenderer'] : null;
+        final items = grid is Map ? grid['items'] : null;
+        if (items is! List) continue;
+        for (final item in items) {
+          final btn = item is Map ? item['musicNavigationButtonRenderer'] : null;
+          if (btn is! Map) continue;
+          final text = nav(btn, ['buttonText', 'runs', 0, 'text']);
+          final endpoint = nav(btn, ['clickCommand', 'browseEndpoint']);
+          if (text == null || endpoint is! Map || endpoint['browseId'] == null) {
+            continue;
+          }
+          buttons.add({
+            'title': text.toString(),
+            'browseId': endpoint['browseId'].toString(),
+            'params': endpoint['params']?.toString(),
+            'color': nav(btn, ['solid', 'leftStripeColor']),
+          });
+        }
+      }
+    }
+
+    return {'buttons': buttons, 'sections': sections};
+  }
+
+  /// Fetch YouTube Music Moods & Genres (`FEmusic_moods_and_genres`).
+  Future<List<Map<String, dynamic>>> getMoodsAndGenres() async {
+    final data = Map<String, dynamic>.from(_context);
+    data['browseId'] = 'FEmusic_moods_and_genres';
+    final response = (await _sendRequest('browse', data)).data;
+    final rows = nav(response, single_column_tab + section_list);
+    if (rows is! List) return [];
+
+    final categories = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      final grid = row is Map ? row['gridRenderer'] : null;
+      if (grid is! Map) continue;
+      final title = nav(grid, ['header', 'gridHeaderRenderer', 'title', 'runs', 0, 'text'])
+          ?.toString() ??
+          'Moods & Genres';
+      final items = <Map<String, dynamic>>[];
+      final rawItems = grid['items'];
+      if (rawItems is List) {
+        for (final raw in rawItems) {
+          final btn = raw is Map ? raw['musicNavigationButtonRenderer'] : null;
+          if (btn is! Map) continue;
+          final label = nav(btn, ['buttonText', 'runs', 0, 'text'])?.toString();
+          final endpoint = nav(btn, ['clickCommand', 'browseEndpoint']);
+          if (label == null || endpoint is! Map || endpoint['browseId'] == null) {
+            continue;
+          }
+          items.add({
+            'title': label,
+            'browseId': endpoint['browseId'].toString(),
+            'params': endpoint['params']?.toString(),
+            'color': nav(btn, ['solid', 'leftStripeColor']),
+          });
+        }
+      }
+      if (items.isNotEmpty) {
+        categories.add({'title': title, 'items': items});
+      }
+    }
+    return categories;
+  }
+
+  /// Browse any YouTube Music browseId + optional params (Moods/Genres detail,
+  /// New Releases, etc.) and return parsed sections + header title.
+  Future<Map<String, dynamic>> getBrowseSection(
+    String browseId, {
+    String? params,
+  }) async {
+    final data = Map<String, dynamic>.from(_context);
+    data['browseId'] = browseId;
+    if (params != null && params.isNotEmpty) {
+      data['params'] = params;
+    }
+    final response = (await _sendRequest('browse', data)).data;
+    final title = nav(response, ['header', 'musicHeaderRenderer', 'title', 'runs', 0, 'text'])
+        ?.toString();
+    final rows = nav(response, single_column_tab + section_list);
+    final sections = rows is List ? parseMixedContent(rows) : <Map<String, dynamic>>[];
+    return {'title': title, 'sections': sections};
+  }
+
+  /// Fetch YouTube Music Charts (`FEmusic_charts`) with country list and
+  /// parsed chart shelves (Top Songs, Top Music Videos, Top Artists, etc.).
+  Future<Map<String, dynamic>> getExploreCharts({String? countryCode}) async {
+    final data = Map<String, dynamic>.from(_context);
+    data['browseId'] = 'FEmusic_charts';
+    data['context'] = Map<String, dynamic>.from(_context['context'])
+      ..['client'] = (Map<String, dynamic>.from(_context['context']['client'])
+        ..['hl'] = 'en');
+    if (countryCode != null && countryCode.isNotEmpty) {
+      data['formData'] = {
+        'selectedValues': [countryCode],
+      };
+    }
+    final response = (await _sendRequest('browse', data)).data;
+    final rows = nav(response, single_column_tab + section_list);
+
+    final countries = <Map<String, dynamic>>[];
+    if (rows is List && rows.isNotEmpty) {
+      final first = rows.first;
+      final subMenuItems = nav(first, [
+        'musicShelfRenderer',
+        'subheaders',
+        0,
+        'musicSideAlignedItemRenderer',
+        'startItems',
+        0,
+        'musicSortFilterButtonRenderer',
+        'menu',
+        'musicMultiSelectMenuRenderer',
+        'options',
+      ]);
+      if (subMenuItems is List) {
+        for (final opt in subMenuItems) {
+          final item = opt is Map ? opt['musicMultiSelectMenuItemRenderer'] : null;
+          if (item is! Map) continue;
+          final label = nav(item, ['title', 'runs', 0, 'text'])?.toString();
+          final code = nav(item, ['formItemEntityKey'])?.toString() ??
+              nav(item, [
+                'selectedCommand',
+                'commandExecutorCommand',
+                'commands',
+                0,
+                'browseSectionListReloadEndpoint',
+                'continuation',
+                'reloadContinuationData',
+                'continuation',
+              ])?.toString();
+          final selected = item['selected'] == true;
+          if (label != null) {
+            countries.add({
+              'title': label,
+              'code': code,
+              'selected': selected,
+            });
+          }
+        }
+      }
+    }
+
+    final sections = rows is List ? parseMixedContent(rows) : <Map<String, dynamic>>[];
+    return {'countries': countries, 'sections': sections};
   }
 
   @override

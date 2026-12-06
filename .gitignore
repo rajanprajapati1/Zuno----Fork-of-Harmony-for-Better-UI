@@ -80,3 +80,4 @@ android/key.properties
 *.keystore
 # local duplicate
 /google-services.json
+reference/

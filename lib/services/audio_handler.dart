@@ -19,7 +19,6 @@ import 'package:zuno/models/album.dart';
 import 'package:zuno/models/playlist.dart';
 import 'package:zuno/services/equalizer.dart';
 import 'package:zuno/services/stream_service.dart';
-import 'package:zuno/ui/player/youtube_embed.dart';
 import 'package:zuno/models/hm_streaming_data.dart';
 import 'package:zuno/ui/player/player_controller.dart';
 import 'package:zuno/ui/screens/Home/home_screen_controller.dart';
@@ -62,8 +61,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   bool _retriedPlayback = false;
   final _failedTracks = <String>{};
   static const _maxConsecutiveSkips = 3;
-  YoutubeEmbed? _youtubeEmbed;
-  bool _embedAttempted = false;
   bool _advancing = false;
   final _playList = ConcatenatingAudioSource(
     children: [],
@@ -143,9 +140,8 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   void _publishPlaybackState() {
-    if (_youtubeEmbed != null ||
-        (!isSongLoading &&
-            playbackState.value.processingState == AudioProcessingState.error)) {
+    if (!isSongLoading &&
+        playbackState.value.processingState == AudioProcessingState.error) {
       return;
     }
     final playing = !isSongLoading && _player.playing;
@@ -313,10 +309,15 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
           : file;
       return AudioSource.uri(source, tag: mediaItem);
     }
-    final cacheSongs = Get.isRegistered<SettingsScreenController>()
-        ? Get.find<SettingsScreenController>().cacheSongs.isTrue
-        : (Hive.isBoxOpen('AppPrefs') &&
-            (Hive.box('AppPrefs').get('cacheSongs') ?? false) == true);
+    final isVisionOs = url.contains('c=VISIONOS');
+    final headers = isVisionOs
+        ? const {'User-Agent': StreamProvider.visionOsUa}
+        : null;
+    final cacheSongs = !isVisionOs &&
+        (Get.isRegistered<SettingsScreenController>()
+            ? Get.find<SettingsScreenController>().cacheSongs.isTrue
+            : (Hive.isBoxOpen('AppPrefs') &&
+                (Hive.box('AppPrefs').get('cacheSongs') ?? false) == true));
     if (cacheSongs) {
       printINFO("Playing Using LockCaching");
       isPlayingUsingLockCachingSource = true;
@@ -331,6 +332,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     isPlayingUsingLockCachingSource = false;
     return AudioSource.uri(
       Uri.tryParse(url)!,
+      headers: headers,
       tag: mediaItem,
     );
   }
@@ -371,11 +373,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
   @override
   Future<void> play() async {
-    if (_youtubeEmbed != null) {
-      _playWhenLoaded = true;
-      await _youtubeEmbed!.run('playVideo');
-      return;
-    }
     if (isSongLoading) {
       _playWhenLoaded = true;
       return;
@@ -392,7 +389,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   @override
   Future<void> pause() {
     _playWhenLoaded = false;
-    return _youtubeEmbed?.run('pauseVideo') ?? _player.pause();
+    return _player.pause();
   }
 
   Future<void> _loadSong(
@@ -406,7 +403,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     final request = ++_loadRequest;
     if (!retry) {
       _retriedPlayback = false;
-      _embedAttempted = false;
     }
     if (!retry && !skipFailed) _failedTracks.clear();
     _playWhenLoaded = !restore;
@@ -425,21 +421,8 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     mediaItem.add(song);
 
     try {
-      await _youtubeEmbed?.close();
-      if (request != _loadRequest) return;
       await _player.pause().timeout(const Duration(seconds: 20));
       if (request != _loadRequest) return;
-      if (GetPlatform.isLinux &&
-          Get.context != null &&
-          _playWhenLoaded &&
-          !_embedAttempted) {
-        final hasLocalSong = ['SongDownloads', 'SongsCache'].any(
-          (box) => Hive.isBoxOpen(box) && Hive.box(box).containsKey(song.id),
-        );
-        if (!hasLocalSong && await _tryYoutubeEmbed(song)) return;
-        if (request != _loadRequest) return;
-        isSongLoading = true;
-      }
       final stream = await checkNGetUrl(
         song.id,
         generateNewUrl: refresh,
@@ -505,11 +488,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   Future<void> _playLoadedSong(int request) async {
-    try {
-      await _player.play();
-    } catch (error) {
-      await _recoverPlayback(error, request);
-    }
+    unawaited(_player.play().catchError((Object error) {
+      unawaited(_recoverPlayback(error, request));
+    }));
   }
 
   Future<void> _recoverPlayback(Object error, int request) async {
@@ -525,16 +506,16 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       return;
     }
     if (song != null) {
-      await _handleUnplayable(song, 'Unable to play this song. Tap Play to retry.');
+      final msg = error is TimeoutException || error is SocketException
+          ? 'networkError'
+          : 'Unable to play this song. Tap Play to retry.';
+      await _handleUnplayable(song, msg);
     } else {
       _showPlaybackError('Unable to play this song. Tap Play to retry.');
     }
   }
 
   Future<void> _handleUnplayable(MediaItem song, String message) async {
-    if (_playWhenLoaded && !_embedAttempted && message != 'networkError') {
-      if (await _tryYoutubeEmbed(song)) return;
-    }
     if (_playWhenLoaded &&
         message != 'networkError' &&
         _hasQueueIndex(currentIndex)) {
@@ -571,60 +552,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     }
   }
 
-  Future<bool> _tryYoutubeEmbed(MediaItem song) async {
-    final context = Get.context;
-    final id = song.id.replaceFirst(RegExp(r'^MPED(?=[A-Za-z0-9_-]{11}$)'), '');
-    if (context == null || !RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id)) {
-      return false;
-    }
-
-    final request = _loadRequest;
-    _embedAttempted = true;
-    final embed = YoutubeEmbed();
-    _youtubeEmbed = embed;
-    currentSongUrl = null;
-    isSongLoading = false;
-    playbackState.add(playbackState.value.copyWith(
-      processingState: AudioProcessingState.ready,
-      playing: false,
-    ));
-    final result = await embed.open(context, id, volume: _player.volume * 100,
-        onPosition: (position) {
-      if (request != _loadRequest) return;
-      playbackState.add(playbackState.value.copyWith(updatePosition: position));
-    }, onDuration: (duration) {
-      if (request != _loadRequest || duration <= Duration.zero) return;
-      final current = mediaItem.value;
-      if (current != null &&
-          current.id == song.id &&
-          current.duration != duration) {
-        mediaItem.add(current.copyWith(duration: duration));
-      }
-    }, onPlaying: (playing) {
-      if (request != _loadRequest) return;
-      playbackState.add(playbackState.value.copyWith(playing: playing));
-    });
-    if (identical(_youtubeEmbed, embed)) _youtubeEmbed = null;
-    if (request != _loadRequest) return true;
-
-    if (result == YoutubeEmbedResult.unavailable) return false;
-    playbackState.add(playbackState.value.copyWith(playing: false));
-    if (result == YoutubeEmbedResult.ended && _playWhenLoaded) {
-      if (loopModeEnabled && _hasQueueIndex(currentIndex)) {
-        await _loadSong(queue.value[currentIndex]);
-      } else {
-        final next = _getNextSongIndex();
-        if (_hasQueueIndex(next) && next != currentIndex) {
-          await skipToQueueItem(next);
-        } else {
-          _playWhenLoaded = false;
-          playbackState.add(playbackState.value.copyWith(updatePosition: Duration.zero));
-        }
-      }
-    }
-    return true;
-  }
-
   void _showPlaybackError(String message) {
     currentSongUrl = null;
     isSongLoading = false;
@@ -641,9 +568,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   @override
-  Future<void> seek(Duration position) =>
-      _youtubeEmbed?.run('seekTo', position.inMilliseconds / 1000) ??
-      _player.seek(position);
+  Future<void> seek(Duration position) => _player.seek(position);
 
   @override
   Future<void> skipToQueueItem(int index) async {
@@ -718,7 +643,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   @override
   Future<void> skipToPrevious() async {
     if (!_hasQueueIndex(currentIndex)) return;
-    final position = _youtubeEmbed == null ? _player.position : playbackState.value.position;
+    final position = _player.position;
     if (position.inMilliseconds > 5000) {
       await seek(Duration.zero);
       return;
@@ -756,7 +681,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
       case 'dispose':
         _loadRequest++;
-        await _youtubeEmbed?.close();
         await _player.dispose();
         super.stop();
         break;
@@ -911,7 +835,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       case 'setVolume':
         final percent = (extras!['value'] as num).toDouble().clamp(0.0, 100.0);
         await _player.setVolume(percent / 100);
-        await _youtubeEmbed?.run('setVolume', percent);
         break;
 
       case 'shuffleCmd':
@@ -1034,7 +957,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     _loadRequest++;
     _playWhenLoaded = false;
     isSongLoading = false;
-    await _youtubeEmbed?.close();
     await _player.pause();
     await _player.stop();
     return super.stop();
@@ -1118,9 +1040,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
           highQualityAudio: audio,
           lowQualityAudio: audio);
 
-      if ((GetPlatform.isDesktop ||
-              path.contains("${Get.find<SettingsScreenController>().supportDirPath}/Music")) &&
-          await File(path).exists()) {
+      if (await File(path).exists()) {
         return streamInfo;
       }
       //check file access and if file exist in storage
@@ -1157,8 +1077,11 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
       if (streamInfo == null) {
         final token = RootIsolateToken.instance;
-        final streamInfoJson =
-            await Isolate.run(() => getStreamInfo(songId, token));
+        final cachedVisitor = Hive.box('AppPrefs').get('visitorId');
+        final visitorData =
+            cachedVisitor is Map ? cachedVisitor['id']?.toString() : null;
+        final streamInfoJson = await Isolate.run(
+            () => getStreamInfo(songId, token, visitorData: visitorData));
         streamInfo = HMStreamingData.fromJson(streamInfoJson);
         if (streamInfo.playable) songsUrlCacheBox.put(songId, streamInfoJson);
       }

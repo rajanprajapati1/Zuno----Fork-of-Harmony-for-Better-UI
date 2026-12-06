@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
@@ -9,25 +10,48 @@ class StreamProvider {
   StreamProvider(
       {required this.playable, this.audioFormats, this.statusMSG = ""});
 
-  /// Query Android client first for fast resolution, then fall back to the
-  /// remaining clients only if it returns no usable streams.
+  static const visionOsUa =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 '
+      '(KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+  static String? _cachedVisitorData;
+  static DateTime? _visitorDataFetchedAt;
+
+  /// Query Metrolist's VISIONOS 0.1 + VISITOR_DATA client first for fast,
+  /// unthrottled audio streams; fall back to android/ios if unavailable.
   static Future<StreamProvider> fetch(String videoId,
-      {bool download = false}) async {
+      {bool download = false, String? visitorData}) async {
+    final vision = await _fetchVisionOs(videoId,
+        download: download, visitorData: visitorData);
+    if (vision != null && vision.playable) return vision;
+
     final primary = await _fetch(videoId,
         download: download, clients: [YoutubeApiClient.android]);
-    if (primary.playable || primary.statusMSG == 'networkError') {
+    if (primary.playable ||
+        primary.statusMSG == 'networkError' ||
+        primary.statusMSG == 'Song is unplayable') {
       return primary;
     }
     return _fetch(videoId,
-        download: download,
-        clients: [YoutubeApiClient.androidVr, YoutubeApiClient.ios, YoutubeApiClient.tv]);
+        download: download, clients: [YoutubeApiClient.ios]);
   }
 
   static Stream<Audio> downloadCandidates(
       String videoId, Codec preferred) async* {
     final seen = <String>{};
-    // Query each client separately so a failing primary client does not shadow
-    // another client's URL for the same itag during manifest merging.
+    final vision = await _fetchVisionOs(videoId, download: true);
+    if (vision != null && vision.playable) {
+      final vFormats = [...?vision.audioFormats]..sort((a, b) {
+          if (a.audioCodec != b.audioCodec) {
+            return a.audioCodec == preferred ? -1 : 1;
+          }
+          return b.bitrate.compareTo(a.bitrate);
+        });
+      for (final audio in vFormats) {
+        if (seen.add(audio.url)) yield audio;
+      }
+    }
+    // Query each fallback client separately so a failing primary client does
+    // not shadow another client's URL for the same itag during manifest merging.
     for (final client in [
       YoutubeApiClient.android,
       YoutubeApiClient.androidSdkless,
@@ -46,6 +70,172 @@ class StreamProvider {
       for (final audio in formats) {
         if (seen.add(audio.url)) yield audio;
       }
+    }
+  }
+
+  static Future<String?> _getVisitorData(HttpClient client) async {
+    final now = DateTime.now();
+    if (_cachedVisitorData != null &&
+        _visitorDataFetchedAt != null &&
+        now.difference(_visitorDataFetchedAt!) < const Duration(minutes: 30)) {
+      return _cachedVisitorData;
+    }
+    try {
+      final req = await client.getUrl(Uri.parse('https://music.youtube.com/'));
+      req.headers.set(HttpHeaders.userAgentHeader,
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+      req.headers.set(HttpHeaders.cookieHeader, 'CONSENT=YES+1; SOCS=CAI');
+      final res = await req.close().timeout(const Duration(seconds: 5));
+      final html = await res.transform(utf8.decoder).join();
+      final match = RegExp(r'"VISITOR_DATA":"([^"]+)"').firstMatch(html);
+      if (match != null) {
+        _cachedVisitorData = match.group(1);
+        _visitorDataFetchedAt = now;
+      }
+    } catch (_) {}
+    return _cachedVisitorData;
+  }
+
+  static Future<Map<dynamic, dynamic>?> _requestVisionOsPlayer(
+      HttpClient client, String videoId,
+      {String? visitorData}) async {
+    final id = videoId.length == 15 && videoId.startsWith("MPED")
+        ? videoId.substring(4)
+        : videoId;
+    final effectiveVisitor = (visitorData != null && visitorData.isNotEmpty)
+        ? visitorData
+        : await _getVisitorData(client);
+    final req = await client.postUrl(Uri.parse(
+        'https://music.youtube.com/youtubei/v1/player?prettyPrint=false'));
+    req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+    req.headers.set(HttpHeaders.userAgentHeader, visionOsUa);
+    req.headers.set('X-YouTube-Client-Name', '101');
+    req.headers.set('X-YouTube-Client-Version', '0.1');
+    if (effectiveVisitor != null && effectiveVisitor.isNotEmpty) {
+      req.headers.set('X-Goog-Visitor-Id', effectiveVisitor);
+    }
+    req.write(jsonEncode({
+      'videoId': id,
+      'context': {
+        'client': {
+          'clientName': 'VISIONOS',
+          'clientVersion': '0.1',
+          'osName': 'VISION_OS',
+          'osVersion': '1.3',
+          'deviceMake': 'Apple',
+          'deviceModel': 'RealityDevice14,1',
+          'platform': 'MOBILE',
+          'hl': 'en',
+          'gl': 'US',
+          if (effectiveVisitor != null && effectiveVisitor.isNotEmpty)
+            'visitorData': effectiveVisitor,
+        }
+      }
+    }));
+    final res = await req.close().timeout(const Duration(seconds: 6));
+    if (res.statusCode != 200) return null;
+    final body = jsonDecode(await res.transform(utf8.decoder).join());
+    if (body is! Map) return null;
+    if (body['playabilityStatus']?['status'] != 'OK') return null;
+    return body;
+  }
+
+  /// Fetch a direct playable muxed MP4 video URL (audio+video) for [videoId].
+  static Future<String?> fetchVideoUrl(String videoId,
+      {String? visitorData}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final body = await _requestVisionOsPlayer(client, videoId,
+          visitorData: visitorData);
+      final rawFormats = (body?['streamingData']?['formats'] as List?) ?? [];
+      final muxed = <Map<dynamic, dynamic>>[];
+      for (final f in rawFormats) {
+        if (f is! Map) continue;
+        final url = f['url']?.toString();
+        final mime = f['mimeType']?.toString() ?? '';
+        if (url != null && url.isNotEmpty && mime.startsWith('video/')) {
+          muxed.add(f);
+        }
+      }
+      if (muxed.isNotEmpty) {
+        muxed.sort((a, b) =>
+            ((b['height'] as num?)?.toInt() ?? 0)
+                .compareTo((a['height'] as num?)?.toInt() ?? 0));
+        final preferred = muxed.firstWhere(
+          (f) => ((f['height'] as num?)?.toInt() ?? 0) <= 720,
+          orElse: () => muxed.first,
+        );
+        return preferred['url']?.toString();
+      }
+    } catch (_) {
+    } finally {
+      client.close(force: true);
+    }
+
+    final yt = YoutubeExplode();
+    try {
+      final manifest = await yt.videos.streams.getManifest(videoId,
+          ytClients: [YoutubeApiClient.android, YoutubeApiClient.ios]);
+      if (manifest.muxed.isNotEmpty) {
+        return manifest.muxed.bestQuality.url.toString();
+      }
+    } catch (_) {
+    } finally {
+      yt.close();
+    }
+    return null;
+  }
+
+  static Future<StreamProvider?> _fetchVisionOs(String videoId,
+      {required bool download, String? visitorData}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      final body = await _requestVisionOsPlayer(client, videoId,
+          visitorData: visitorData);
+      if (body == null) return null;
+      final rawFormats = (body['streamingData']?['adaptiveFormats'] as List?) ?? [];
+      final formats = <Audio>[];
+      for (final f in rawFormats) {
+        if (f is! Map) continue;
+        final mime = f['mimeType']?.toString() ?? '';
+        final url = f['url']?.toString();
+        if (!mime.startsWith('audio/') || url == null || url.isEmpty) continue;
+        final itag = (f['itag'] as num?)?.toInt() ?? 0;
+        final bitrate = (f['bitrate'] as num?)?.toInt() ?? 0;
+        final size = int.tryParse('${f['contentLength']}') ?? 0;
+        final dur = int.tryParse('${f['approxDurationMs']}') ??
+            _durationMsFromUrl(Uri.parse(url));
+        final loudness = (f['loudnessDb'] as num?)?.toDouble() ?? 0.0;
+        formats.add(Audio(
+          itag: itag,
+          audioCodec: mime.contains('mp4') ? Codec.mp4a : Codec.opus,
+          bitrate: bitrate,
+          duration: dur,
+          loudnessDb: loudness,
+          url: url,
+          size: size,
+        ));
+      }
+      if (formats.isEmpty) return null;
+      formats.sort((a, b) => a.bitrate.compareTo(b.bitrate));
+      if (download) return _ok(formats);
+      final provider = _ok(formats);
+      final preferred = {
+        provider.lowQualityAudio!,
+        provider.highestQualityAudio!,
+      };
+      final results = await Future.wait(preferred.map((audio) async =>
+          (audio: audio, accessible: await _isStreamAccessible(audio))));
+      final checked = [
+        for (final r in results)
+          if (r.accessible) r.audio
+      ];
+      if (checked.isEmpty) return null;
+      return checked.length == preferred.length ? provider : _ok(checked);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
     }
   }
 
@@ -106,7 +296,7 @@ class StreamProvider {
       {required bool download, required List<YoutubeApiClient> clients}) async {
     final res = await yt.videos.streamsClient
         .getManifest(videoId, ytClients: clients, requireWatchPage: false)
-        .timeout(const Duration(seconds: 15));
+        .timeout(const Duration(seconds: 5));
     final audio = res.audioOnly.toList()
       ..sort((a, b) => a.bitrate.compareTo(b.bitrate));
     if (audio.isEmpty) {
@@ -141,6 +331,7 @@ class StreamProvider {
 
     final checked = await accessibleFormats(preferred);
     if (checked.length == preferred.length) return formats;
+    if (checked.isEmpty) return null;
 
     final accessible = {
       ...checked,
@@ -154,13 +345,13 @@ class StreamProvider {
   /// Reject a URL when the CDN refuses the opening or closing byte range.
   /// A transient network failure leaves the decision to the player.
   static Future<bool> _isStreamAccessible(Audio audio) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
 
     Future<bool> acceptsRange(int start, int end) async {
       try {
         final req = await client.getUrl(Uri.parse(audio.url));
         req.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-$end');
-        final res = await req.close().timeout(const Duration(seconds: 5));
+        final res = await req.close().timeout(const Duration(seconds: 2));
         return res.statusCode < 400 || res.statusCode >= 500;
       } on Exception {
         return true;

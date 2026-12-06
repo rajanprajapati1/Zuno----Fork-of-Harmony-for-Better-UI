@@ -26,22 +26,22 @@ class SongDownloadButton extends StatelessWidget {
       final song =
           calledFromPlayer ? playerController.currentSong.value : song_;
       if (song == null && calledFromPlayer) return const SizedBox.shrink();
-      final isDownloadingDone = (downloader.songQueue.contains(song) &&
-          downloader.currentSong == song &&
+      final inQueue = downloader.songQueue.any((item) => item.id == song!.id);
+      final isCurrent = downloader.currentSong?.id == song!.id;
+      final isDownloadingDone = (inQueue &&
+          isCurrent &&
           downloader.songDownloadingProgress.value == 100);
       if (isDownloadingDoneCallback != null) {
         isDownloadingDoneCallback!(isDownloadingDone);
       }
 
       return (isDownloadingDone ||
-              Hive.box("SongDownloads").containsKey(song!.id))
+              Hive.box("SongDownloads").containsKey(song.id))
           ? Icon(
               Icons.download_done,
               color: Theme.of(context).textTheme.titleMedium!.color,
             )
-          : downloader.songQueue.contains(song) &&
-                  downloader.isJobRunning.isTrue &&
-                  downloader.currentSong == song
+          : inQueue && downloader.isJobRunning.isTrue && isCurrent
               ? Obx(() => Stack(
                     alignment: Alignment.center,
                     children: [
@@ -63,7 +63,7 @@ class SongDownloadButton extends StatelessWidget {
                       )
                     ],
                   ))
-              : downloader.songQueue.contains(song)
+              : inQueue
                   ? const LoadingIndicator()
                   : IconButton(
                       icon: Icon(

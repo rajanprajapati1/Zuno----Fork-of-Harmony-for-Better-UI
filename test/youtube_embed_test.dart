@@ -26,6 +26,7 @@ void main() {
       Duration? position;
       Duration? duration;
       bool? playing;
+      var buffering = false;
       final outcome = embed.open(
         tester.element(find.byType(SizedBox).first),
         '5Eqb_-j3FDA',
@@ -33,6 +34,7 @@ void main() {
         onPlaying: (value) => playing = value,
         onPosition: (value) => position = value,
         onDuration: (value) => duration = value,
+        onBuffering: () => buffering = true,
       );
       Future<void> notify(String name, [Object? value]) =>
           messenger.handlePlatformMessage(channel.name,
@@ -46,9 +48,11 @@ void main() {
       expect(commands.join(' '), contains('seekTo", 12'));
       expect(commands.join(' '), contains('setVolume", 30'));
       await notify('playing', true);
+      await notify('buffering');
       await notify('duration', 215000);
       await notify('position', 12000);
       expect(playing, isTrue);
+      expect(buffering, isTrue);
       expect(duration, const Duration(seconds: 215));
       expect(position, const Duration(seconds: 12));
       if (result == YoutubeEmbedResult.closed) {
@@ -59,6 +63,33 @@ void main() {
       expect(await outcome, result);
     }, skip: !Platform.isLinux);
   }
+  testWidgets('Linux startup expires when the iframe is ready but never plays',
+      (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final open = Completer<String>();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'open') return open.future;
+      if (call.method == 'close') open.complete('closed');
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    final result = YoutubeEmbed().open(
+      tester.element(find.byType(SizedBox).first),
+      '5Eqb_-j3FDA',
+      volume: 50,
+      onPlaying: (_) {},
+      onPosition: (_) {},
+    );
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(const MethodCall('ready')),
+      (_) {},
+    );
+    await tester.pump(const Duration(seconds: 16));
+    expect(await result, YoutubeEmbedResult.unavailable);
+  }, skip: !Platform.isLinux);
+
   testWidgets(
       'late controls from the previous Linux player leave the next track active',
       (tester) async {

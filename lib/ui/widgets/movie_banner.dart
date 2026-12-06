@@ -1,6 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:zuno/models/movie.dart';
+import 'package:zuno/ui/utils/brand.dart';
+import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 
 class MovieBanner extends StatelessWidget {
@@ -18,7 +21,7 @@ class MovieBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final bannerHeight = screenWidth > 800 ? 450.0 : 300.0;
+    final bannerHeight = screenWidth > 800 ? 480.0 : 380.0;
 
     return TVFocusWrapper(
       onTap: onTap,
@@ -35,19 +38,20 @@ class MovieBanner extends StatelessWidget {
               CachedNetworkImage(
                 imageUrl: movie.backdropUrl,
                 fit: BoxFit.cover,
-                placeholder: (_, __) => Container(color: Colors.black),
+                placeholder: (_, __) =>
+                    Container(color: const Color(0xFF0E0B0B)),
                 errorWidget: (_, __, ___) => Container(
-                  color: Colors.grey[900],
+                  color: kSheetSurface,
                   child: const Center(
-                    child: Icon(Icons.movie, color: Colors.white24, size: 80),
+                    child: Icon(Icons.movie_rounded,
+                        color: Colors.white24, size: 80),
                   ),
                 ),
               )
             else
-              Container(color: Colors.grey[900]),
+              Container(color: kSheetSurface),
 
-            // Gradient overlays
-            // Bottom gradient
+            // Bottom gradient fading into Zuno dark surface
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -56,15 +60,16 @@ class MovieBanner extends StatelessWidget {
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: 0.7),
-                      Colors.black.withValues(alpha: 0.95),
+                      const Color(0xFF0E0B0B).withValues(alpha: 0.25),
+                      const Color(0xFF0E0B0B).withValues(alpha: 0.80),
+                      const Color(0xFF0E0B0B),
                     ],
-                    stops: const [0.0, 0.3, 0.7, 1.0],
+                    stops: const [0.0, 0.35, 0.72, 1.0],
                   ),
                 ),
               ),
             ),
+
             // Left gradient for text readability
             Positioned.fill(
               child: DecoratedBox(
@@ -73,10 +78,10 @@ class MovieBanner extends StatelessWidget {
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [
-                      Colors.black.withValues(alpha: 0.6),
+                      const Color(0xFF0E0B0B).withValues(alpha: 0.72),
                       Colors.transparent,
                     ],
-                    stops: const [0.0, 0.6],
+                    stops: const [0.0, 0.65],
                   ),
                 ),
               ),
@@ -85,26 +90,51 @@ class MovieBanner extends StatelessWidget {
             // Content
             Positioned(
               bottom: 24,
-              left: 24,
-              right: 24,
+              left: 20,
+              right: 20,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Netflix-style Trending #1 pill badge
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: kAccent.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.local_fire_department_rounded,
+                            color: kAccent, size: 14),
+                        const SizedBox(width: 5),
+                        Text(
+                          '#1 TRENDING TODAY',
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   // Title
                   Text(
                     movie.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                      height: 1.2,
-                      shadows: [
+                    style: headerFont(size: 32, color: Colors.white).copyWith(
+                      shadows: const [
                         Shadow(
-                          blurRadius: 10,
+                          blurRadius: 12,
                           color: Colors.black,
                         ),
                       ],
@@ -120,35 +150,38 @@ class MovieBanner extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF21D07A),
-                            borderRadius: BorderRadius.circular(4),
+                            color: kAccent.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: kAccent.withValues(alpha: 0.45),
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star,
-                                  color: Colors.white, size: 14),
-                              const SizedBox(width: 3),
+                              const Icon(Icons.star_rounded,
+                                  color: kAccent, size: 14),
+                              const SizedBox(width: 4),
                               Text(
                                 movie.ratingText,
-                                style: const TextStyle(
+                                style: GoogleFonts.plusJakartaSans(
                                   color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                       ],
                       if (movie.year.isNotEmpty)
                         Text(
                           movie.year,
-                          style: TextStyle(
-                            color: Colors.grey[300],
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                     ],
@@ -161,8 +194,8 @@ class MovieBanner extends StatelessWidget {
                       movie.overview!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.grey[300],
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white.withValues(alpha: 0.75),
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -174,59 +207,76 @@ class MovieBanner extends StatelessWidget {
                     children: [
                       TVFocusWrapper(
                         onTap: onPlayTap ?? onTap,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.play_arrow,
-                                  color: Colors.black, size: 22),
-                              SizedBox(width: 6),
-                              Text(
-                                'Watch Now',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
+                        borderRadius: BorderRadius.circular(100),
+                        child: PressScale(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 22, vertical: 11),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [kAccent, kAccentDeep],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
                               ),
-                            ],
+                              borderRadius: BorderRadius.circular(100),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: kAccent.withValues(alpha: 0.35),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.play_arrow_rounded,
+                                    color: Colors.white, size: 22),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Watch Now',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       TVFocusWrapper(
                         onTap: onTap,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.white30),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.info_outline,
-                                  color: Colors.white, size: 20),
-                              SizedBox(width: 6),
-                              Text(
-                                'More Info',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 14,
-                                ),
+                        borderRadius: BorderRadius.circular(100),
+                        child: PressScale(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 20, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.22),
                               ),
-                            ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.info_outline_rounded,
+                                    color: Colors.white, size: 19),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'More Info',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

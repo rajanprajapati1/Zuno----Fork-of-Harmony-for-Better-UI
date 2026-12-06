@@ -256,6 +256,7 @@ class Body extends StatelessWidget {
                             .isContentFetched.value
                         ? [
                             if (!GetPlatform.isDesktop) const _Greeting(),
+                            const _ExploreShortcutRow(),
                             if (!GetPlatform.isDesktop) const _RecentlyPlayed(),
                             Obx(() {
                               final scrollController = ScrollController();
@@ -348,6 +349,92 @@ class Body extends StatelessWidget {
         })
         .whereType<Widget>()
         .toList();
+  }
+}
+
+class _ExploreShortcutRow extends StatelessWidget {
+  const _ExploreShortcutRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 14),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _ShortcutPill(
+              icon: Icons.explore_rounded,
+              label: 'New Releases',
+              onTap: () => Get.toNamed(
+                ScreenNavigationSetup.exploreScreen,
+                id: ScreenNavigationSetup.id,
+                arguments: 0,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _ShortcutPill(
+              icon: Icons.trending_up_rounded,
+              label: 'Charts',
+              onTap: () => Get.toNamed(
+                ScreenNavigationSetup.exploreScreen,
+                id: ScreenNavigationSetup.id,
+                arguments: 1,
+              ),
+            ),
+            const SizedBox(width: 8),
+            _ShortcutPill(
+              icon: Icons.palette_rounded,
+              label: 'Moods & Genres',
+              onTap: () => Get.toNamed(
+                ScreenNavigationSetup.exploreScreen,
+                id: ScreenNavigationSetup.id,
+                arguments: 2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShortcutPill extends StatelessWidget {
+  const _ShortcutPill({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: kAccent),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

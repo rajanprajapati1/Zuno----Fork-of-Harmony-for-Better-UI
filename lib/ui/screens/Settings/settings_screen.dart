@@ -636,17 +636,16 @@ class SettingsScreen extends StatelessWidget {
                       settingsController.setDownloadLocation();
                     },
                   ),
-                  if (!GetPlatform.isIOS)
-                    ListTile(
-                      contentPadding: const EdgeInsets.only(left: 5, right: 10),
-                      title: const Text("Ask where to save"),
-                      subtitle: Text("Choose a folder every time you download",
-                          style: Theme.of(context).textTheme.bodyMedium),
-                      trailing: Obx(() => Switch(
-                          value: settingsController.askDownloadLocation.value,
-                          onChanged:
-                              settingsController.toggleAskDownloadLocation)),
-                    ),
+                  ListTile(
+                    contentPadding: const EdgeInsets.only(left: 5, right: 10),
+                    title: const Text("Ask where to save"),
+                    subtitle: Text("Choose a folder for each manual download",
+                        style: Theme.of(context).textTheme.bodyMedium),
+                    trailing: Obx(() => Switch(
+                        value: settingsController.askDownloadLocation.value,
+                        onChanged:
+                            settingsController.toggleAskDownloadLocation)),
+                  ),
                   if (GetPlatform.isAndroid)
                     ListTile(
                       contentPadding: const EdgeInsets.only(left: 5, right: 10),

@@ -46,6 +46,9 @@ static void youtube_player_message(WebKitUserContentManager* manager,
     g_autoptr(FlValue) playing = fl_value_new_bool(g_strcmp0(event, "playing") == 0);
     fl_method_channel_invoke_method(player->channel, "playing", playing, nullptr,
                                     nullptr, nullptr);
+  } else if (g_strcmp0(event, "buffering") == 0) {
+    fl_method_channel_invoke_method(player->channel, "buffering", nullptr, nullptr,
+                                    nullptr, nullptr);
   } else if (g_str_has_prefix(event, "position:")) {
     gchar* end = nullptr;
     gint64 ms = g_ascii_strtoll(event + 9, &end, 10);

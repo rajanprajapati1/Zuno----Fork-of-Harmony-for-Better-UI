@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/models/tv_show.dart';
 import 'package:zuno/services/tmdb_service.dart';
 import 'package:zuno/ui/screens/Movies/movie_detail_screen.dart';
 import 'package:zuno/ui/screens/Movies/tv_show_detail_screen.dart';
+import 'package:zuno/ui/utils/brand.dart';
+import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 
 /// Combined search for Movies and TV Shows
@@ -43,6 +46,7 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
   }
 
   void _onSearchChanged(String query) {
+    setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
       if (query.trim().isNotEmpty) {
@@ -63,6 +67,7 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
         _tmdbService.searchMovies(query),
         _tmdbService.searchTvShows(query),
       ]);
+      if (!mounted) return;
       setState(() {
         _movieResults
           ..clear()
@@ -74,35 +79,61 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
     } catch (e) {
       // ignore
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF0E0B0B),
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              child: Text(
+                'Search',
+                style: headerFont(size: 36, color: Colors.white),
+              ),
+            ),
+
             // Search bar
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey[900],
-                  borderRadius: BorderRadius.circular(12),
+                  color: kSheetSurface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.08),
+                  ),
                 ),
                 child: TextField(
                   controller: _searchController,
                   onChanged: _onSearchChanged,
                   autofocus: true,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  cursorColor: kAccent,
                   decoration: InputDecoration(
                     hintText: 'Search movies & TV shows...',
-                    hintStyle: TextStyle(color: Colors.grey[600]),
-                    prefixIcon:
-                        Icon(Icons.search, color: Colors.grey[500], size: 22),
+                    hintStyle: GoogleFonts.plusJakartaSans(
+                      color: Colors.white.withValues(alpha: 0.4),
+                      fontSize: 15,
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      color: Colors.white.withValues(alpha: 0.55),
+                      size: 22,
+                    ),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? TVFocusWrapper(
                             onTap: () {
@@ -112,8 +143,11 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
                                 _tvResults.clear();
                               });
                             },
-                            child: Icon(Icons.clear,
-                                color: Colors.grey[500], size: 20),
+                            child: Icon(
+                              Icons.clear_rounded,
+                              color: Colors.white.withValues(alpha: 0.55),
+                              size: 20,
+                            ),
                           )
                         : null,
                     border: InputBorder.none,
@@ -128,9 +162,19 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
             if (_movieResults.isNotEmpty || _tvResults.isNotEmpty)
               TabBar(
                 controller: _tabController,
-                indicatorColor: const Color(0xFFE50914),
+                indicatorColor: kAccent,
+                indicatorWeight: 3,
+                dividerColor: Colors.white.withValues(alpha: 0.08),
                 labelColor: Colors.white,
-                unselectedLabelColor: Colors.grey[600],
+                unselectedLabelColor: Colors.white.withValues(alpha: 0.45),
+                labelStyle: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+                unselectedLabelStyle: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
+                ),
                 tabs: [
                   Tab(text: 'Movies (${_movieResults.length})'),
                   Tab(text: 'TV Shows (${_tvResults.length})'),
@@ -141,22 +185,38 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
             Expanded(
               child: _isLoading
                   ? const Center(
-                      child:
-                          CircularProgressIndicator(color: Color(0xFFE50914)))
+                      child: CircularProgressIndicator(color: kAccent),
+                    )
                   : (_movieResults.isEmpty && _tvResults.isEmpty)
                       ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.movie_filter,
-                                  color: Colors.grey[700], size: 60),
-                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: kSheetSurface,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.movie_filter_rounded,
+                                  color: kAccent.withValues(alpha: 0.8),
+                                  size: 44,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
                               Text(
                                 _searchController.text.isEmpty
                                     ? 'Search for movies & TV shows'
                                     : 'No results found',
-                                style: TextStyle(
-                                    color: Colors.grey[600], fontSize: 16),
+                                style: GoogleFonts.plusJakartaSans(
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
@@ -178,16 +238,21 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
   Widget _buildMovieGrid() {
     if (_movieResults.isEmpty) {
       return Center(
-          child: Text('No movies found',
-              style: TextStyle(color: Colors.grey[600])));
+        child: Text(
+          'No movies found',
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white.withValues(alpha: 0.5),
+          ),
+        ),
+      );
     }
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 160,
-        childAspectRatio: 0.55,
+        childAspectRatio: 0.56,
         crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        mainAxisSpacing: 14,
       ),
       itemCount: _movieResults.length,
       itemBuilder: (context, index) {
@@ -195,37 +260,64 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
         return TVFocusWrapper(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-                builder: (_) => MovieDetailScreen(movieId: movie.id)),
+              builder: (_) => MovieDetailScreen(movieId: movie.id),
+            ),
           ),
-          borderRadius: BorderRadius.circular(12),
-          scaleFactor: 1.08,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: movie.posterUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: movie.posterUrlSmall,
-                          fit: BoxFit.cover,
-                          width: double.infinity)
-                      : Container(
-                          color: Colors.grey[900],
-                          child: const Icon(Icons.movie,
-                              color: Colors.white38, size: 40)),
+          borderRadius: BorderRadius.circular(14),
+          scaleFactor: 1.06,
+          child: PressScale(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: movie.posterUrl.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: movie.posterUrlSmall,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              placeholder: (_, __) =>
+                                  Container(color: kSheetSurface),
+                            )
+                          : Container(
+                              color: kSheetSurface,
+                              child: const Center(
+                                child: Icon(Icons.movie_rounded,
+                                    color: Colors.white24, size: 36),
+                              ),
+                            ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(movie.title,
+                const SizedBox(height: 8),
+                Text(
+                  movie.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600)),
-              if (movie.year.isNotEmpty)
-                Text(movie.year,
-                    style: TextStyle(fontSize: 10, color: Colors.grey[500])),
-            ],
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (movie.year.isNotEmpty)
+                  Text(
+                    movie.year,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.5),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -235,16 +327,21 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
   Widget _buildTvGrid() {
     if (_tvResults.isEmpty) {
       return Center(
-          child: Text('No TV shows found',
-              style: TextStyle(color: Colors.grey[600])));
+        child: Text(
+          'No TV shows found',
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white.withValues(alpha: 0.5),
+          ),
+        ),
+      );
     }
     return GridView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 160,
-        childAspectRatio: 0.55,
+        childAspectRatio: 0.56,
         crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        mainAxisSpacing: 14,
       ),
       itemCount: _tvResults.length,
       itemBuilder: (context, index) {
@@ -252,37 +349,64 @@ class _MovieSearchScreenState extends State<MovieSearchScreen>
         return TVFocusWrapper(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-                builder: (_) => TvShowDetailScreen(tvId: show.id)),
+              builder: (_) => TvShowDetailScreen(tvId: show.id),
+            ),
           ),
-          borderRadius: BorderRadius.circular(12),
-          scaleFactor: 1.08,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: show.posterUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: show.posterUrlSmall,
-                          fit: BoxFit.cover,
-                          width: double.infinity)
-                      : Container(
-                          color: Colors.grey[900],
-                          child: const Icon(Icons.tv,
-                              color: Colors.white38, size: 40)),
+          borderRadius: BorderRadius.circular(14),
+          scaleFactor: 1.06,
+          child: PressScale(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: show.posterUrl.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: show.posterUrlSmall,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              placeholder: (_, __) =>
+                                  Container(color: kSheetSurface),
+                            )
+                          : Container(
+                              color: kSheetSurface,
+                              child: const Center(
+                                child: Icon(Icons.tv_rounded,
+                                    color: Colors.white24, size: 36),
+                              ),
+                            ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(show.name,
+                const SizedBox(height: 8),
+                Text(
+                  show.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600)),
-              if (show.year.isNotEmpty)
-                Text(show.year,
-                    style: TextStyle(fontSize: 10, color: Colors.grey[500])),
-            ],
+                  style: GoogleFonts.plusJakartaSans(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (show.year.isNotEmpty)
+                  Text(
+                    show.year,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.5),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },

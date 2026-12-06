@@ -9,6 +9,7 @@ class Movie {
   final int voteCount;
   final List<int> genreIds;
   final String originalLanguage;
+  final String? imdbId;
 
   Movie({
     required this.id,
@@ -21,6 +22,7 @@ class Movie {
     this.voteCount = 0,
     this.genreIds = const [],
     this.originalLanguage = '',
+    this.imdbId,
   });
 
   factory Movie.fromJson(Map<String, dynamic> json) {
@@ -35,18 +37,27 @@ class Movie {
       voteCount: json['vote_count'] ?? 0,
       genreIds: (json['genre_ids'] as List?)?.cast<int>() ?? [],
       originalLanguage: json['original_language'] ?? '',
+      imdbId: json['imdb_id'],
     );
   }
 
-  String get posterUrl =>
-      posterPath != null ? 'https://image.tmdb.org/t/p/w500$posterPath' : '';
+  String get posterUrl {
+    if (posterPath == null || posterPath!.isEmpty) return '';
+    if (posterPath!.startsWith('http')) return posterPath!;
+    return 'https://image.tmdb.org/t/p/w500$posterPath';
+  }
 
-  String get backdropUrl => backdropPath != null
-      ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
-      : '';
+  String get backdropUrl {
+    if (backdropPath == null || backdropPath!.isEmpty) return '';
+    if (backdropPath!.startsWith('http')) return backdropPath!;
+    return 'https://image.tmdb.org/t/p/w1280$backdropPath';
+  }
 
-  String get posterUrlSmall =>
-      posterPath != null ? 'https://image.tmdb.org/t/p/w342$posterPath' : '';
+  String get posterUrlSmall {
+    if (posterPath == null || posterPath!.isEmpty) return '';
+    if (posterPath!.startsWith('http')) return posterPath!;
+    return 'https://image.tmdb.org/t/p/w342$posterPath';
+  }
 
   String get year => (releaseDate != null && releaseDate!.length >= 4)
       ? releaseDate!.substring(0, 4)
@@ -133,8 +144,11 @@ class CastMember {
     );
   }
 
-  String get profileUrl =>
-      profilePath != null ? 'https://image.tmdb.org/t/p/w185$profilePath' : '';
+  String get profileUrl {
+    if (profilePath == null || profilePath!.isEmpty) return '';
+    if (profilePath!.startsWith('http')) return profilePath!;
+    return 'https://image.tmdb.org/t/p/w185$profilePath';
+  }
 }
 
 class MovieTrailer {

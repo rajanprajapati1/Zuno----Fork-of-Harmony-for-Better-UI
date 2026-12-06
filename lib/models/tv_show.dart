@@ -9,6 +9,7 @@ class TvShow {
   final int voteCount;
   final List<int> genreIds;
   final String originalLanguage;
+  final String? imdbId;
 
   TvShow({
     required this.id,
@@ -21,6 +22,7 @@ class TvShow {
     this.voteCount = 0,
     this.genreIds = const [],
     this.originalLanguage = '',
+    this.imdbId,
   });
 
   factory TvShow.fromJson(Map<String, dynamic> json) {
@@ -35,18 +37,27 @@ class TvShow {
       voteCount: json['vote_count'] ?? 0,
       genreIds: (json['genre_ids'] as List?)?.cast<int>() ?? [],
       originalLanguage: json['original_language'] ?? '',
+      imdbId: json['imdb_id'],
     );
   }
 
-  String get posterUrl =>
-      posterPath != null ? 'https://image.tmdb.org/t/p/w500$posterPath' : '';
+  String get posterUrl {
+    if (posterPath == null || posterPath!.isEmpty) return '';
+    if (posterPath!.startsWith('http')) return posterPath!;
+    return 'https://image.tmdb.org/t/p/w500$posterPath';
+  }
 
-  String get backdropUrl => backdropPath != null
-      ? 'https://image.tmdb.org/t/p/w1280$backdropPath'
-      : '';
+  String get backdropUrl {
+    if (backdropPath == null || backdropPath!.isEmpty) return '';
+    if (backdropPath!.startsWith('http')) return backdropPath!;
+    return 'https://image.tmdb.org/t/p/w1280$backdropPath';
+  }
 
-  String get posterUrlSmall =>
-      posterPath != null ? 'https://image.tmdb.org/t/p/w342$posterPath' : '';
+  String get posterUrlSmall {
+    if (posterPath == null || posterPath!.isEmpty) return '';
+    if (posterPath!.startsWith('http')) return posterPath!;
+    return 'https://image.tmdb.org/t/p/w342$posterPath';
+  }
 
   String get year => (firstAirDate != null && firstAirDate!.length >= 4)
       ? firstAirDate!.substring(0, 4)
@@ -113,8 +124,11 @@ class Season {
     );
   }
 
-  String get posterUrl =>
-      posterPath != null ? 'https://image.tmdb.org/t/p/w342$posterPath' : '';
+  String get posterUrl {
+    if (posterPath == null || posterPath!.isEmpty) return '';
+    if (posterPath!.startsWith('http')) return posterPath!;
+    return 'https://image.tmdb.org/t/p/w342$posterPath';
+  }
 }
 
 class Episode {
@@ -154,8 +168,11 @@ class Episode {
     );
   }
 
-  String get stillUrl =>
-      stillPath != null ? 'https://image.tmdb.org/t/p/w500$stillPath' : '';
+  String get stillUrl {
+    if (stillPath == null || stillPath!.isEmpty) return '';
+    if (stillPath!.startsWith('http')) return stillPath!;
+    return 'https://image.tmdb.org/t/p/w500$stillPath';
+  }
 
   String get runtimeText {
     if (runtime == null || runtime == 0) return '';
