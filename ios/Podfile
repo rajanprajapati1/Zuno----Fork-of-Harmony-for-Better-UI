@@ -1,5 +1,9 @@
 platform :ios, '15.0'
 
+require 'digest'
+require 'fileutils'
+require 'tmpdir'
+
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
@@ -24,6 +28,45 @@ end
 
 require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
 
+def prepare_audiotags_framework(ios_directory)
+  frameworks = File.join(ios_directory, '.symlinks/plugins/audiotags/ios/Frameworks')
+  framework = File.join(frameworks, 'audiotags.xcframework')
+  required_files = %w[
+    Info.plist
+    ios-arm64/libaudiotags.a
+    ios-arm64_x86_64-simulator/libaudiotags.a
+  ]
+
+  FileUtils.mkdir_p(frameworks)
+  File.open(File.join(frameworks, '.zuno-install.lock'), 'w') do |lock|
+    lock.flock(File::LOCK_EX)
+    return if required_files.all? { |file| File.size?(File.join(framework, file)) }
+
+    # The audiotags 1.4.2 podspec's shell condition skips its own download.
+    url = 'https://github.com/erikas-taroza/audiotags/releases/download/v1.4.2/ios.zip'
+    sha256 = '6406be208ee6504d09d37fe498c2d3126d2efaab34bc4cbecb8f1081b83f3d2d'
+    Dir.mktmpdir('audiotags-', frameworks) do |temporary|
+      archive = File.join(temporary, 'ios.zip')
+      extracted = File.join(temporary, 'audiotags.xcframework')
+      unless system('curl', '--fail', '--location', '--silent', '--show-error',
+                    '--retry', '2', '--connect-timeout', '10', '--max-time', '90',
+                    '--output', archive, url)
+        raise 'Could not download the audiotags iOS library.'
+      end
+      unless Digest::SHA256.file(archive).hexdigest == sha256
+        raise 'The audiotags iOS library archive failed checksum verification.'
+      end
+      unless system('unzip', '-q', archive, '-d', extracted) &&
+             required_files.all? { |file| File.size?(File.join(extracted, file)) }
+        raise 'The audiotags iOS library archive is missing required files.'
+      end
+
+      FileUtils.rm_rf(framework)
+      File.rename(extracted, framework)
+    end
+  end
+end
+
 flutter_ios_podfile_setup
 
 target 'Runner' do
@@ -31,6 +74,7 @@ target 'Runner' do
   use_modular_headers!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  prepare_audiotags_framework(__dir__)
   target 'RunnerTests' do
     inherit! :search_paths
   end
