@@ -1152,19 +1152,14 @@ class MusicServices extends getx.GetxService {
           final item = opt is Map ? opt['musicMultiSelectMenuItemRenderer'] : null;
           if (item is! Map) continue;
           final label = nav(item, ['title', 'runs', 0, 'text'])?.toString();
-          final code = nav(item, ['formItemEntityKey'])?.toString() ??
-              nav(item, [
-                'selectedCommand',
-                'commandExecutorCommand',
-                'commands',
-                0,
-                'browseSectionListReloadEndpoint',
-                'continuation',
-                'reloadContinuationData',
-                'continuation',
-              ])?.toString();
+          final rawCode = nav(item, ['formItemEntityKey'])?.toString();
+          // Only accept short ISO/region keys (e.g. "US", "IN", "ZZ");
+          // long continuation tokens are not valid for formData.selectedValues.
+          final code = (rawCode != null && rawCode.isNotEmpty && rawCode.length <= 8)
+              ? rawCode
+              : null;
           final selected = item['selected'] == true;
-          if (label != null) {
+          if (label != null && code != null) {
             countries.add({
               'title': label,
               'code': code,

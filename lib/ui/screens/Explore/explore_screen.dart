@@ -377,11 +377,22 @@ class _ChartsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final List<Map<String, dynamic>> countries =
-          controller.chartCountries.isNotEmpty
-              ? controller.chartCountries.toList()
-              : List<Map<String, dynamic>>.from(
-                  ExploreController.defaultCountries);
+      final rawCountries = controller.chartCountries.isNotEmpty
+          ? controller.chartCountries.toList()
+          : List<Map<String, dynamic>>.from(
+              ExploreController.defaultCountries);
+      final seenCodes = <String>{};
+      final List<Map<String, dynamic>> countries = [];
+      for (final c in rawCountries) {
+        final code = c['code']?.toString();
+        if (code != null && code.isNotEmpty && seenCodes.add(code)) {
+          countries.add(c);
+        }
+      }
+      final currentCode = controller.selectedCountryCode.value;
+      final dropdownValue = countries.any((c) => c['code'] == currentCode)
+          ? currentCode
+          : (countries.isNotEmpty ? countries.first['code'].toString() : null);
       return Column(
         children: [
           Padding(
@@ -397,12 +408,8 @@ class _ChartsBody extends StatelessWidget {
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       isExpanded: true,
-                      value: countries.any((c) =>
-                              c['code'] == controller.selectedCountryCode.value)
-                          ? controller.selectedCountryCode.value
-                          : countries.first['code']?.toString(),
+                      value: dropdownValue,
                       items: countries
-                          .where((c) => c['code'] != null)
                           .map((c) => DropdownMenuItem<String>(
                                 value: c['code'].toString(),
                                 child: Text(
@@ -519,25 +526,27 @@ class _MoodsBody extends StatelessWidget {
                           },
                         );
                       },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .cardColor
-                              .withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border(
-                            left: BorderSide(color: stripeColor, width: 5),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .cardColor
+                                .withValues(alpha: 0.7),
+                            border: Border(
+                              left: BorderSide(color: stripeColor, width: 5),
+                            ),
                           ),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          item['title'].toString(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            item['title'].toString(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
