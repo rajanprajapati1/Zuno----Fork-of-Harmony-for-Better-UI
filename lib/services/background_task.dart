@@ -28,7 +28,7 @@ import 'package:zuno/services/stream_service.dart';
 // }
 
 Future<Map<String, dynamic>> getStreamInfo(String songId, dynamic token) async {
-  if (songId.substring(0, 4) == "MPED") {
+  if (songId.length == 15 && songId.startsWith("MPED")) {
     songId = songId.substring(4);
   }
   BackgroundIsolateBinaryMessenger.ensureInitialized(token);

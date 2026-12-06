@@ -71,9 +71,11 @@ Map<String, dynamic>? getFixedColumnItem(Map<String, dynamic> item, int index) {
 ///Check if Steam Url or given epoch is expired
 bool isExpired({String? url, int? epoch}) {
   if (url != null) {
-    RegExpMatch? match = RegExp(".expire=([0-9]+)?&").firstMatch(url);
-    if (match != null) {
-      epoch = int.parse(match[1]!);
+    final rawExpire = Uri.tryParse(url)?.queryParameters['expire'] ??
+        RegExp(r'[?&]expire=([0-9]+)').firstMatch(url)?.group(1);
+    final parsed = rawExpire == null ? null : int.tryParse(rawExpire);
+    if (parsed != null) {
+      epoch = parsed;
     }
   }
 

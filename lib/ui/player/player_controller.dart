@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_lyric/lyric_ui/ui_netease.dart';
 import 'package:hive/hive.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
@@ -82,6 +83,7 @@ class PlayerController extends GetxController
   bool _wakelockActive = false;
 
   var _newSongFlag = true;
+  int _queueRequestId = 0;
   final isCurrentSongBuffered = false.obs;
 
   late StreamSubscription<bool> keyboardSubscription;
@@ -184,13 +186,12 @@ class PlayerController extends GetxController
         buttonState.value = PlayButtonState.loading;
       } else if (processingState == AudioProcessingState.buffering) {
         buttonState.value = PlayButtonState.loading;
-      } else if (!isPlaying || processingState == AudioProcessingState.error) {
+      } else if (!isPlaying ||
+          processingState == AudioProcessingState.error ||
+          processingState == AudioProcessingState.completed) {
         buttonState.value = PlayButtonState.paused;
-      } else if (processingState != AudioProcessingState.completed) {
-        buttonState.value = PlayButtonState.playing;
       } else {
-        _audioHandler.seek(Duration.zero);
-        _audioHandler.pause();
+        buttonState.value = PlayButtonState.playing;
       }
 
       final settings = Get.find<SettingsScreenController>();
@@ -223,7 +224,7 @@ class PlayerController extends GetxController
       final oldState = progressBarStatus.value;
       if (isSleepEndOfSongActive.isTrue) {
         timerDurationLeft.value = oldState.total.inSeconds - position.inSeconds;
-        if (timerDurationLeft.value == 1) {
+        if (oldState.total.inSeconds > 0 && timerDurationLeft.value <= 1) {
           pause();
           cancelSleepTimer();
         }
@@ -240,6 +241,7 @@ class PlayerController extends GetxController
     _audioHandler.playbackState.listen((playbackState) {
       final oldState = progressBarStatus.value;
       if (progressBarStatus.value.total.inSeconds != 0 &&
+          currentSong.value != null &&
           playbackState.bufferedPosition.inSeconds /
                   progressBarStatus.value.total.inSeconds >=
               0.98) {
@@ -304,12 +306,21 @@ class PlayerController extends GetxController
     if (restrorePrevSessionEnabled) {
       final prevSessionData = await Hive.openBox("prevSessionData");
       if (prevSessionData.keys.isNotEmpty) {
-        final songList = (prevSessionData.get("queue") as List)
-            .map((e) => MediaItemBuilder.fromJson(e))
-            .toList();
-        final int currentIndex = prevSessionData.get("index");
-        final int position = prevSessionData.get("position");
-        prevSessionData.close();
+        final rawQueue = prevSessionData.get("queue");
+        if (rawQueue is! List || rawQueue.isEmpty) {
+          await prevSessionData.close();
+          return;
+        }
+        final songList =
+            rawQueue.map((e) => MediaItemBuilder.fromJson(e)).toList();
+        final rawIndex = prevSessionData.get("index");
+        final int currentIndex =
+            rawIndex is int && rawIndex >= 0 && rawIndex < songList.length
+                ? rawIndex
+                : 0;
+        final rawPos = prevSessionData.get("position");
+        final int position = rawPos is int && rawPos >= 0 ? rawPos : 0;
+        await prevSessionData.close();
         await _audioHandler.addQueueItems(songList);
         _playerPanelCheck(restoreSession: true);
         await _audioHandler.customAction("playByIndex", {
@@ -333,6 +344,7 @@ class PlayerController extends GetxController
   ///songs into Queue
   Future<void> pushSongToQueue(MediaItem? mediaItem,
       {String? playlistid, bool radio = false}) async {
+    final queueRequest = ++_queueRequestId;
     /// update playing from value
     playinfrom.value = PlaylingFrom(
         type: PlaylingFromType.SELECTION,
@@ -344,23 +356,34 @@ class PlayerController extends GetxController
     Future.delayed(
       Duration.zero,
       () async {
-        final content = await _musicServices.getWatchPlaylist(
-            videoId: mediaItem?.id ?? "", radio: radio, playlistId: playlistid);
-        radioContinuationParam = content['additionalParamsForNext'];
-        await _audioHandler
-            .updateQueue(List<MediaItem>.from(content['tracks']));
-        if (isShuffleModeEnabled.isTrue) {
-          await _audioHandler.customAction("shuffleCmd", {"index": 0});
-        }
+        try {
+          final content = await _musicServices.getWatchPlaylist(
+              videoId: mediaItem?.id ?? "",
+              radio: radio,
+              playlistId: playlistid);
+          if (queueRequest != _queueRequestId) return false;
+          radioContinuationParam = content['additionalParamsForNext'];
+          await _audioHandler
+              .updateQueue(List<MediaItem>.from(content['tracks']));
+          if (queueRequest != _queueRequestId) return false;
+          if (isShuffleModeEnabled.isTrue) {
+            await _audioHandler.customAction("shuffleCmd", {"index": 0});
+          }
 
-        // added here to broadcast current mediaitem via Audio Service as list is updated
-        // if radio is started on current playing song
-        if (radio && (currentSong.value?.id == mediaItem?.id)) {
-          _audioHandler
-              .customAction("upadateMediaItemInAudioService", {"index": 0});
+          // added here to broadcast current mediaitem via Audio Service as list is updated
+          // if radio is started on current playing song
+          if (radio && (currentSong.value?.id == mediaItem?.id)) {
+            _audioHandler
+                .customAction("upadateMediaItemInAudioService", {"index": 0});
+          }
+          return true;
+        } catch (error) {
+          printERROR('Failed to load watch playlist (${error.runtimeType})');
+          return false;
         }
       },
-    ).then((value) async {
+    ).then((loaded) async {
+      if (!loaded || queueRequest != _queueRequestId) return;
       if (playlistid != null) {
         _playerPanelCheck();
         await _audioHandler.customAction("playByIndex", {"index": 0});
@@ -392,6 +415,7 @@ class PlayerController extends GetxController
 
   Future<void> playPlayListSong(List<MediaItem> mediaItems, int index,
       {PlaylingFrom? playfrom}) async {
+    ++_queueRequestId;
     isRadioModeOn = false;
     //open player pane,set current song and push first song into playing list,
 
@@ -816,12 +840,45 @@ class PlayerController extends GetxController
     await _audioHandler.customAction("openEqualizer");
   }
 
-  /// Called from audio handler in case audio is not playable
-  /// or returned streamInfo null due to network error
-  void notifyPlayError(String message) {
-    ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-        Get.context!, message == "networkError" ? message.tr : message,
-        size: SanckBarSize.MEDIUM));
+  void notifyPlayError(String message, {String? songId}) {
+    final context = Get.context;
+    final messenger =
+        context == null ? null : ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+
+    final videoId = songId?.replaceFirst(RegExp(r'^MPED'), '');
+    final youtubeUrl = videoId != null &&
+            RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(videoId)
+        ? Uri.https('www.youtube.com', '/watch', {'v': videoId})
+        : null;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message == 'networkError' ? message.tr : message),
+        duration: const Duration(seconds: 8),
+        action: youtubeUrl == null
+            ? null
+            : SnackBarAction(
+                label: 'Open in YouTube',
+                onPressed: () async {
+                  try {
+                    if (await launchUrl(
+                      youtubeUrl,
+                      mode: LaunchMode.externalApplication,
+                    )) {
+                      return;
+                    }
+                  } catch (error) {
+                    printERROR('Unable to open YouTube (${error.runtimeType})');
+                  }
+                  if (messenger.mounted) {
+                    messenger.showSnackBar(const SnackBar(
+                      content: Text('Unable to open YouTube.'),
+                    ));
+                  }
+                },
+              ),
+      ));
   }
 
   @override

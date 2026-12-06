@@ -236,10 +236,12 @@ class _ModernSongRow extends StatelessWidget {
               ),
               IconButton(
                 splashRadius: 20,
-                tooltip: "More",
                 onPressed: onMenu,
-                icon:
-                    Icon(Icons.more_horiz_rounded, color: fg.withOpacity(0.6)),
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  semanticLabel: 'More actions for ${song.title}',
+                  color: fg.withOpacity(0.6),
+                ),
               ),
             ],
           );

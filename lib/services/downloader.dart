@@ -1,18 +1,16 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:dio/dio.dart';
 import 'package:audiotags/audiotags.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
 import '../ui/screens/Album/album_screen_controller.dart';
 import '../ui/screens/Playlist/playlist_screen_controller.dart';
-import 'package:zuno/services/stream_access.dart';
 import 'package:zuno/services/stream_service.dart';
+import 'package:zuno/services/webview_downloader.dart';
 import '../ui/widgets/snackbar.dart';
 import 'package:zuno/services/permission_service.dart';
 import '../ui/screens/Settings/settings_screen_controller.dart';
@@ -23,7 +21,9 @@ import 'music_service.dart';
 //import '../models/thumbnail.dart' as th;
 
 class Downloader extends GetxService {
-  final _dio = Dio();
+  final _dio = Dio(BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 15)));  
   MediaItem? currentSong;
   RxMap<String, List<MediaItem>> playlistQueue =
       <String, List<MediaItem>>{}.obs;
@@ -101,7 +101,8 @@ class Downloader extends GetxService {
         //checked in case download cancel request
         if (playlistQueue.containsKey(playlistId)) {
           currentPlaylistId.value = playlistId;
-          await downloadSongList((playlistQueue[playlistId]!).toList(),
+          final finished = await downloadSongList(
+              (playlistQueue[playlistId]!).toList(),
               isPlaylist: true);
           if (Get.isRegistered<PlaylistScreenController>(
                   tag: Key(playlistId).hashCode.toString()) &&
@@ -109,8 +110,8 @@ class Downloader extends GetxService {
             Get.find<PlaylistScreenController>(
                     tag: Key(playlistId).hashCode.toString())
                 .isDownloaded
-                .value = true;
-          } 
+                .value = finished;
+          }
           // in case of album
           else if (Get.isRegistered<AlbumScreenController>(
                   tag: Key(playlistId).hashCode.toString()) &&
@@ -118,7 +119,7 @@ class Downloader extends GetxService {
             Get.find<AlbumScreenController>(
                     tag: Key(playlistId).hashCode.toString())
                 .isDownloaded
-                .value = true;
+                .value = finished;
           }
           playlistQueue.remove(playlistId);
         }
@@ -131,27 +132,45 @@ class Downloader extends GetxService {
     }
 
     if (songQueue.isNotEmpty) {
-      triggerDownloadingJob();
+      await triggerDownloadingJob();
     } else {
       isJobRunning.value = false;
       currentSong = null;
     }
   }
 
-  Future<void> downloadSongList(List<MediaItem> jobSongList,
+  Future<bool> downloadSongList(List<MediaItem> jobSongList,
       {bool isPlaylist = false}) async {
+    var finished = true;
     for (MediaItem song in jobSongList) {
       // intrrupt downloading task in case of playlist download cancel request
       if (isPlaylist && !playlistQueue.containsKey(currentPlaylistId.value)) {
         currentPlaylistId.value = "";
         playlistDownloadingProgress.value = 0;
-        return;
+        return false;
       }
 
-      if (!Hive.box("SongDownloads").containsKey(song.id)) {
+      final record = Hive.box("SongDownloads").get(song.id);
+      final path = record is Map ? record["url"] : null;
+      if (path is! String || !await File(path).exists()) {
         currentSong = song;
         songDownloadingProgress.value = 0;
-        await writeFileStream(song);
+        try {
+          await writeFileStream(song);
+        } catch (error) {
+          finished = false;
+          final context = Get.context;
+          if (context != null) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(snackbar(
+              context,
+              error is DioException && error.response?.statusCode == 403
+                  ? 'YouTube refused the download for “${song.title}”.'
+                  : 'Download failed for “${song.title}”.',
+              duration: const Duration(seconds: 3),
+            ));
+          }
+          printERROR('Download failed for ${song.id} (${error.runtimeType})');
+        }
       }
       songQueue.remove(song);
       //for playlist downloading counter update
@@ -159,150 +178,224 @@ class Downloader extends GetxService {
         playlistDownloadingProgress.value = jobSongList.indexOf(song) + 1;
       }
     }
+    return finished;
   }
 
   Future<void> writeFileStream(MediaItem song) async {
-    Completer<void> complete = Completer();
-
     final settingsScreenController = Get.find<SettingsScreenController>();
-    final downloadingFormat = settingsScreenController.downloadingFormat.string;
-
-    final playerResponse = await StreamProvider.fetch(song.id);
-    // if (!playerResponse.playable) {
-    //   printINFO("Network error! Check your network connection.");
-    //   ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-    //       Get.context!, playerResponse.statusMSG,
-    //       size: SanckBarSize.BIG,
-    //       duration: const Duration(seconds: 2),
-    //       top: !GetPlatform.isDesktop));
-    //   complete.complete();
-    //   return complete.future;
-    // }
-
-    if (!playerResponse.playable) {
-      ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-          Get.context!,
-          playerResponse.statusMSG == "networkError"
-              ? playerResponse.statusMSG.tr
-              : playerResponse.statusMSG,
-          size: SanckBarSize.BIG,
-          duration: const Duration(seconds: 2),
-          top: !GetPlatform.isDesktop));
-      printINFO("Requested song is not downloadable. You may try again");
-      complete.complete();
-      return complete.future;
-    }
-
-    Audio requiredAudioStream = downloadingFormat == "opus"
-        ? playerResponse.highestBitrateOpusAudio!
-        : playerResponse.highestBitrateMp4aAudio!;
-
+    final preferred =
+        settingsScreenController.downloadingFormat.string == 'opus'
+            ? Codec.opus
+            : Codec.mp4a;
     final dirPath = settingsScreenController.downloadLocationPath.string;
-    final actualDownformat =
-        requiredAudioStream.audioCodec.name.contains("mp") ? "m4a" : "opus";
-    final RegExp invalidChar =
-        RegExp(r'Container.|\/|\\|\"|\<|\>|\*|\?|\:|\!|\[|\]|\¡|\||\%');
-    final songTitle = "${song.title.trim()} (${song.artist?.trim()})"
-        .replaceAll(invalidChar, "");
-    String filePath = "$dirPath/$songTitle.$actualDownformat";
-    printINFO("Downloading filePath: $filePath");
-
-    StreamAccess.download(
-      source: (url: requiredAudioStream.url, size: requiredAudioStream.size),
-      filePath: filePath,
-      refreshSource: () async {
-        // Same format as the original pick, from a freshly fetched manifest.
-        final fresh = await StreamProvider.fetch(song.id);
-        if (!fresh.playable) return null;
-        final audio = downloadingFormat == "opus"
-            ? fresh.highestBitrateOpusAudio
-            : fresh.highestBitrateMp4aAudio;
-        if (audio == null) return null;
-        requiredAudioStream = audio;
-        return (url: audio.url, size: audio.size);
-      },
-      onProgress: (received, total) {
-        songDownloadingProgress.value = ((received / total) * 100).toInt();
-      },
-    ).then(
-      (_) async {
-
-        String? year;
+    final invalid = RegExp(r'[\x00-\x1f/\\:*?"<>|]');
+    final title = song.title.replaceAll(invalid, '').trim();
+    final artist = (song.artist ?? '').replaceAll(invalid, '').trim();
+    final id = song.id.replaceAll(RegExp('[^a-zA-Z0-9_-]'), '_');
+    final temp = await Directory(dirPath).createTemp('.zuno-');
+    late String filePath;
+    Audio? downloaded;
+    DioException? transferError;
+    try {
+      final partial = File('${temp.path}/audio.part');
+      await for (final audio
+          in StreamProvider.downloadCandidates(song.id, preferred)) {
         try {
-          if (song.extras?['year'] != null) {
-            year = song.extras?['year'];
-          } else {
-            if (song.album != null) {
-              final musicServ = Get.find<MusicServices>();
-              year = await musicServ.getSongYear(song.id);
-            }
-          }
-        } catch (_) {}
-
-        // Save Thumbnail
-        try {
-          final thumbnailPath =
-              "${settingsScreenController.supportDirPath}/thumbnails/${song.id}.png";
-          await _dio.downloadUri(song.artUri!, thumbnailPath);
-          // ignore: empty_catches
-        } catch (e) {}
-
-        song.extras?['url'] = filePath;
-        final songJson = MediaItemBuilder.toJson(song);
-        final streamInfoJson = requiredAudioStream.toJson();
-        streamInfoJson['url'] = filePath;
-        // [playbility status, info map]
-        songJson["streamInfo"] = [true, streamInfoJson];
-
-        Hive.box("SongDownloads").put(song.id, songJson);
-        Get.find<LibrarySongsController>().librarySongsList.add(song);
-        printINFO("Downloaded successfully");
-
-        final trackDetails = (song.extras?['trackDetails'])?.split("/");
-        final int? trackNumber = int.tryParse(trackDetails?[0] ?? "");
-        final int? totalTracks = int.tryParse(trackDetails?[1] ?? "");
-
-        try {
-          /// Reverted -- Removed AudioTags as using this package, app is flagged as TROJ_GEN.R002V01K623 by TrendMicro-HouseCall
-          final imageUrl = song.artUri!.toString();
-          Tag tag = Tag(
-              title: song.title,
-              trackArtist: song.artist,
-              album: song.album,
-              year: int.tryParse(year ?? ""),
-              trackNumber: trackNumber,
-              trackTotal: totalTracks,
-              albumArtist: song.artist,
-              genre: song.genre,
-              pictures: [
-                Picture(
-                    bytes: (await NetworkAssetBundle(Uri.parse((imageUrl)))
-                            .load(imageUrl))
-                        .buffer
-                        .asUint8List(),
-                    mimeType: MimeType.png,
-                    pictureType: PictureType.coverFront)
-              ]);
-
-          await AudioTags.write(filePath, tag);
-        } catch (e) {
-          printERROR("$e");
+          await downloadAudioFile(_dio, audio, partial, (count, total) {
+            if (total > 0)
+              songDownloadingProgress.value =
+                  ((count / total) * 100).toInt().clamp(0, 99);
+          });
+        } on DioException catch (error) {
+          transferError = error;
+          continue;
+        } on FormatException {
+          continue;
         }
-        complete.complete();
-      },
-    ).onError(
-      (error, stackTrace) {
-        ScaffoldMessenger.of(Get.context!).showSnackBar(snackbar(
-            Get.context!, "downloadError3".tr,
-            size: SanckBarSize.BIG,
-            duration: const Duration(seconds: 2),
-            top: !GetPlatform.isDesktop));
-        printINFO(
-            "Downloading failed due to network/stream error! Please try again");
-        complete.complete();
-      },
-    );
+        final extension = audio.audioCodec == Codec.opus ? 'opus' : 'm4a';
+        filePath = '$dirPath/$title ($artist) [$id].$extension';
+        await partial.rename(filePath);
+        downloaded = audio;
+        break;
+      }
+      if (downloaded == null &&
+          (GetPlatform.isAndroid || GetPlatform.isIOS || GetPlatform.isMacOS) &&
+          Get.context != null) {
+        final ext = await downloadWithWebView(
+          Get.context!,
+          song.id,
+          partial,
+          onProgress: (count, total) {
+            if (total > 0) {
+              songDownloadingProgress.value =
+                  ((count / total) * 100).toInt().clamp(0, 99);
+            }
+          },
+        );
+        if (ext != null) {
+          filePath = '$dirPath/$title ($artist) [$id].$ext';
+          await partial.rename(filePath);
+          downloaded = Audio(
+            itag: 0,
+            audioCodec: ext == 'opus' ? Codec.opus : Codec.mp4a,
+            bitrate: 0,
+            duration: (song.duration ?? Duration.zero).inMilliseconds,
+            loudnessDb: 0.0,
+            url: filePath,
+            size: await File(filePath).length(),
+          );
+        }
+      }
+    } finally {
+      await temp.delete(recursive: true);
+    }
+    if (downloaded == null && GetPlatform.isDesktop) {
+      final ytdlpFile = await _downloadWithYtDlp(song.id, dirPath);
+      if (ytdlpFile != null) {
+        final ext = ytdlpFile.path.split('.').last;
+        filePath = '$dirPath/$title ($artist) [$id].$ext';
+        await ytdlpFile.rename(filePath);
+        downloaded = Audio(
+          itag: 0,
+          audioCodec: ext == 'opus' || ext == 'webm' ? Codec.opus : Codec.mp4a,
+          bitrate: 0,
+          duration: (song.duration ?? Duration.zero).inMilliseconds,
+          loudnessDb: 0.0,
+          url: filePath,
+          size: await File(filePath).length(),
+        );
+      }
+    }
+    if (downloaded == null) {
+      throw transferError ?? StateError('No complete YouTube audio stream');
+    }
+    final saved = song.copyWith(extras: {...?song.extras, 'url': filePath});
+    final songJson = MediaItemBuilder.toJson(saved);
+    songJson['streamInfo'] = [
+      true,
+      {...downloaded.toJson(), 'url': filePath}
+    ];
+    await Hive.box("SongDownloads").put(song.id, songJson);
+    songDownloadingProgress.value = 100;
+    if (Get.isRegistered<LibrarySongsController>()) {
+      final songs = Get.find<LibrarySongsController>().librarySongsList;
+      songs.removeWhere((item) => item.id == song.id);
+      songs.add(saved);
+    }
+    String? year;
+    try {
+      if (song.extras?['year'] != null) {
+        year = song.extras?['year'];
+      } else {
+        if (song.album != null) {
+          final musicServ = Get.find<MusicServices>();
+          year = await musicServ
+              .getSongYear(song.id)
+              .timeout(const Duration(seconds: 5));
+        }
+      }
+    } catch (_) {}
 
-    return complete.future;
+    final pictures = <Picture>[];
+    final artwork = song.artUri;
+    if (artwork != null) {
+      try {
+        final thumbnail = File(
+          '${settingsScreenController.supportDirPath}/thumbnails/$id.png',
+        );
+        await thumbnail.parent.create(recursive: true);
+        final response = await _dio.downloadUri(artwork, thumbnail.path);
+        pictures.add(Picture(
+          bytes: await thumbnail.readAsBytes(),
+          mimeType: response.headers
+                      .value('content-type')
+                      ?.startsWith('image/jpeg') ==
+                  true
+              ? MimeType.jpeg
+              : MimeType.png,
+          pictureType: PictureType.coverFront,
+        ));
+      } catch (_) {
+        // Artwork is optional for offline playback.
+      }
+    }
+    final trackDetails = (song.extras?['trackDetails'])?.split("/");
+    final int? trackNumber = int.tryParse(trackDetails?[0] ?? "");
+    final int? totalTracks = int.tryParse(
+        trackDetails != null && trackDetails.length > 1 ? trackDetails[1] : "");
+
+    try {
+      Tag tag = Tag(
+          title: song.title,
+          trackArtist: song.artist,
+          album: song.album,
+          year: int.tryParse(year ?? ""),
+          trackNumber: trackNumber,
+          trackTotal: totalTracks,
+          albumArtist: song.artist,
+          genre: song.genre,
+          pictures: pictures);
+
+      await AudioTags.write(filePath, tag);
+    } catch (e) {
+      printERROR("$e");
+    }
+  }
+
+  Future<File?> _downloadWithYtDlp(String videoId, String dirPath) async {
+    final cleanId =
+        videoId.replaceFirst(RegExp(r'^MPED(?=[A-Za-z0-9_-]{11}$)'), '');
+    if (!RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(cleanId)) return null;
+    final temp = await Directory(dirPath).createTemp('.zuno-ytdlp-');
+    try {
+      final home = Platform.environment['HOME'];
+      final localBin = home == null ? null : '$home/.local/bin/yt-dlp';
+      final executable = localBin != null && await File(localBin).exists()
+          ? localBin
+          : 'yt-dlp';
+      final hasNode = await File('/usr/bin/node').exists();
+      final result = await Process.run(executable, [
+        '--no-playlist',
+        if (hasNode) ...['--js-runtimes', 'node'],
+        '-f',
+        'bestaudio[ext=m4a]/bestaudio[ext=opus]/bestaudio',
+        '-o',
+        '${temp.path}/audio.%(ext)s',
+        '--print',
+        'after_move:filepath',
+        'https://www.youtube.com/watch?v=$cleanId',
+      ]).timeout(const Duration(seconds: 60));
+      if (result.exitCode != 0) return null;
+      final outPath = result.stdout
+          .toString()
+          .trim()
+          .split('\n')
+          .lastWhere((l) => l.trim().isNotEmpty, orElse: () => '');
+      if (outPath.isEmpty) return null;
+      final file = File(outPath.trim());
+      if (!await file.exists() || await file.length() == 0) return null;
+      final moved = File('$dirPath/.zuno-ytdlp-$cleanId.${outPath.split('.').last}');
+      await file.rename(moved.path);
+      return moved;
+    } catch (_) {
+      return null;
+    } finally {
+      if (await temp.exists()) await temp.delete(recursive: true);
+    }
+  }
+}
+
+Future<void> downloadAudioFile(Dio client, Audio audio, File destination,
+    ProgressCallback progress) async {
+  final result = await client.download(audio.url, destination.path,
+      onReceiveProgress: progress);
+  final bytes = await destination.length();
+  final type = result.headers.value('content-type') ?? '';
+  if (bytes == 0 ||
+      (audio.size > 0 && bytes != audio.size) ||
+      type.startsWith('text/') ||
+      type.contains('json') ||
+      (result.statusCode == 206 && audio.size <= 0)) {
+    throw const FormatException('Incomplete audio response');
   }
 }

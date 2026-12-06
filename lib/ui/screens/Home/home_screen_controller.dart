@@ -45,13 +45,13 @@ class HomeScreenController extends GetxController {
     final box = Hive.box('AppPrefs');
 
     // One-time migration: clear old cached home data to pick up new sections
-    if (box.get("homeCacheV5") == null) {
+    if (box.get("homeCacheV6") == null) {
       try {
         final homeScreenData = await Hive.openBox("homeScreenData");
         await homeScreenData.clear();
         await homeScreenData.close();
       } catch (_) {}
-      box.put("homeCacheV5", true);
+      box.put("homeCacheV6", true);
       box.delete("homeScreenDataTime");
     }
 
@@ -169,12 +169,22 @@ class HomeScreenController extends GetxController {
       }
 
       if (quickPicks.value.songList.isEmpty) {
-        final index = homeContentListMap
-            .indexWhere((element) => element['title'] == "Quick picks");
+        var index = homeContentListMap.indexWhere((element) {
+          final title = element['title']?.toString().toLowerCase();
+          return title == 'quick picks' || title == 'song mixes';
+        });
+        if (index == -1) {
+          index = homeContentListMap.indexWhere((element) {
+            final items = element['contents'];
+            return items is List && items.isNotEmpty && items.first is MediaItem;
+          });
+        }
         if (index != -1) {
           final con = homeContentListMap.removeAt(index);
-          quickPicks.value = QuickPicks(List<MediaItem>.from(con["contents"]),
-              title: "Quick picks");
+          quickPicks.value = QuickPicks(
+            List<MediaItem>.from(con["contents"]),
+            title: "Quick picks",
+          );
         }
       }
 

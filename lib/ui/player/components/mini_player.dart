@@ -414,9 +414,12 @@ class MiniPlayer extends StatelessWidget {
                                   ),
                                   SizedBox(
                                     height: 40,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.end,
+                                        children: [
                                         IconButton(
                                           onPressed: () {
                                             playerController
@@ -507,6 +510,7 @@ class MiniPlayer extends StatelessWidget {
                                           ),
                                       ],
                                     ),
+                                  ),
                                   ),
                                 ],
                               ),

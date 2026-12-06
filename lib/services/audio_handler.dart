@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -17,8 +18,8 @@ import 'package:rxdart/rxdart.dart';
 import 'package:zuno/models/album.dart';
 import 'package:zuno/models/playlist.dart';
 import 'package:zuno/services/equalizer.dart';
-import 'package:zuno/services/stream_access.dart';
 import 'package:zuno/services/stream_service.dart';
+import 'package:zuno/ui/player/youtube_embed.dart';
 import 'package:zuno/models/hm_streaming_data.dart';
 import 'package:zuno/ui/player/player_controller.dart';
 import 'package:zuno/ui/screens/Home/home_screen_controller.dart';
@@ -48,27 +49,40 @@ Future<AudioHandler> initAudioService() async {
 }
 
 class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
-  // ignore: prefer_typing_uninitialized_variables
-  late final _cacheDir;
+  late final Future<String> _cacheDirectory = _createCacheDir();
+  late final String _cacheDir;
   late AudioPlayer _player;
   late MediaLibrary _mediaLibrary;
   // ignore: prefer_typing_uninitialized_variables
   dynamic currentIndex;
   int currentShuffleIndex = 0;
-  late String? currentSongUrl;
+  String? currentSongUrl;
+  int _loadRequest = 0;
+  bool _playWhenLoaded = false;
+  bool _retriedPlayback = false;
+  final _failedTracks = <String>{};
+  static const _maxConsecutiveSkips = 3;
+  YoutubeEmbed? _youtubeEmbed;
+  bool _embedAttempted = false;
+  bool _advancing = false;
+  final _playList = ConcatenatingAudioSource(
+    children: [],
+    useLazyPreparation: false,
+  );
+  late final Future<void> _playlistReady = _player
+      .setAudioSource(_playList)
+      .timeout(const Duration(seconds: 20));
+  Object? _sourceLoadError;
   bool isPlayingUsingLockCachingSource = false;
   bool loopModeEnabled = false;
   bool queueLoopModeEnabled = false;
   bool shuffleModeEnabled = false;
   bool loudnessNormalizationEnabled = false;
   // var networkErrorPause = false;
-  bool isSongLoading = true;
+  bool isSongLoading = false;
 
   // list of shuffled queue songs ids
   List<String> shuffledQueue = [];
-
-  final _playList =
-      ConcatenatingAudioSource(children: [], useLazyPreparation: false);
 
   MyAudioHandler() {
     if (GetPlatform.isWindows || GetPlatform.isLinux) {
@@ -77,9 +91,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     }
     _mediaLibrary = MediaLibrary();
     _player = AudioPlayer(
-        // Send stream headers (User-Agent) directly from the platform player
-        // instead of just_audio's localhost proxy, which fails on googlevideo.
-        useProxyForRequestHeaders: false,
         audioLoadConfiguration: const AudioLoadConfiguration(
             androidLoadControl: AndroidLoadControl(
       minBufferDuration: Duration(seconds: 50),
@@ -87,8 +98,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       bufferForPlaybackDuration: Duration(milliseconds: 50),
       bufferForPlaybackAfterRebufferDuration: Duration(seconds: 2),
     )));
-    _createCacheDir();
-    _addEmptyList();
     _notifyAudioHandlerAboutPlaybackEvents();
     _listenToPlaybackForNextSong();
     _listenForSequenceStateChanges();
@@ -107,19 +116,10 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     }
   }
 
-  Future<void> _createCacheDir() async {
-    _cacheDir = (await getTemporaryDirectory()).path;
-    if (!Directory("$_cacheDir/cachedSongs/").existsSync()) {
-      Directory("$_cacheDir/cachedSongs/").createSync(recursive: true);
-    }
-  }
-
-  void _addEmptyList() {
-    try {
-      _player.setAudioSource(_playList);
-    } catch (r) {
-      printERROR(r.toString());
-    }
+  Future<String> _createCacheDir() async {
+    final path = (await getTemporaryDirectory()).path;
+    await Directory("$path/cachedSongs").create(recursive: true);
+    return _cacheDir = path;
   }
 
   void _listenSessionIdStream() {
@@ -131,93 +131,58 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   void _notifyAudioHandlerAboutPlaybackEvents() {
-    _player.playbackEventStream.listen((PlaybackEvent event) {
-      final playing = _player.playing;
-      playbackState.add(playbackState.value.copyWith(
-        controls: [
-          MediaControl.skipToPrevious,
-          if (playing) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
-        ],
-        systemActions: const {
-          MediaAction.seek,
-        },
-        androidCompactActionIndices: const [0, 1, 2],
-        processingState: isSongLoading
-            ? AudioProcessingState.loading
-            : const {
-                ProcessingState.idle: AudioProcessingState.idle,
-                ProcessingState.loading: AudioProcessingState.loading,
-                ProcessingState.buffering: AudioProcessingState.buffering,
-                ProcessingState.ready: AudioProcessingState.ready,
-                ProcessingState.completed: AudioProcessingState.completed,
-              }[_player.processingState]!,
-        repeatMode: const {
-          LoopMode.off: AudioServiceRepeatMode.none,
-          LoopMode.one: AudioServiceRepeatMode.one,
-          LoopMode.all: AudioServiceRepeatMode.all,
-        }[_player.loopMode]!,
-        shuffleMode: (shuffleModeEnabled)
-            ? AudioServiceShuffleMode.all
-            : AudioServiceShuffleMode.none,
-        playing: playing,
-        updatePosition: _player.position,
-        bufferedPosition: _player.bufferedPosition,
-        speed: _player.speed,
-        queueIndex: currentIndex,
-      ));
-
-      //print("set ${playbackState.value.queueIndex},${event.currentIndex}");
-    }, onError: (Object e, StackTrace st) async {
-      if (e is PlayerException) {
-        printERROR('Error code: ${e.code}');
-        printERROR('Error message: ${e.message}');
-      } else {
-        printERROR('An error occurred: $e');
-      }
-      Duration curPos = _player.position;
-      await _player.stop();
-
-      if (isPlayingUsingLockCachingSource &&
-          e.toString().contains("Connection closed while receiving data")) {
-        await _player.seek(curPos, index: 0);
-        await _player.play();
-        return;
-      }
-
-      // Usually a stale/rejected stream url (403): retry with a fresh url,
-      // but give up after a couple of attempts so a broken song can't loop.
-      final songId = mediaItem.value?.id;
-      final now = DateTime.now();
-      if (songId != _lastErrorSongId ||
-          now.difference(_lastErrorTime) > const Duration(minutes: 1)) {
-        _errorRetries = 0;
-      }
-      _lastErrorSongId = songId;
-      _lastErrorTime = now;
-      if (_errorRetries >= _maxErrorRetries) {
-        printERROR("Playback failed after $_maxErrorRetries retries ($songId)");
-        return;
-      }
-      _errorRetries++;
-      // Not awaited: playByIndex awaits play(), which only completes when
-      // playback stops. Resume position once the new source is ready.
-      customAction("playByIndex", {'index': currentIndex, 'newUrl': true});
-      if (curPos > Duration.zero) {
-        try {
-          await _player.processingStateStream
-              .firstWhere((s) => s == ProcessingState.ready)
-              .timeout(const Duration(seconds: 30));
-          await _player.seek(curPos, index: 0);
-        } catch (_) {}
+    _player.playbackEventStream.listen((_) {
+      _publishPlaybackState();
+    }, onError: (Object error, StackTrace stackTrace) {
+      if (isSongLoading) {
+        _sourceLoadError = error;
+      } else if (currentSongUrl != null) {
+        unawaited(_recoverPlayback(error, _loadRequest));
       }
     });
   }
 
-  static const _maxErrorRetries = 2;
-  int _errorRetries = 0;
-  String? _lastErrorSongId;
-  DateTime _lastErrorTime = DateTime.fromMillisecondsSinceEpoch(0);
+  void _publishPlaybackState() {
+    if (_youtubeEmbed != null ||
+        (!isSongLoading &&
+            playbackState.value.processingState == AudioProcessingState.error)) {
+      return;
+    }
+    final playing = !isSongLoading && _player.playing;
+    playbackState.add(playbackState.value.copyWith(
+      controls: [
+        MediaControl.skipToPrevious,
+        if (playing) MediaControl.pause else MediaControl.play,
+        MediaControl.skipToNext,
+      ],
+      systemActions: const {
+        MediaAction.seek,
+      },
+      androidCompactActionIndices: const [0, 1, 2],
+      processingState: isSongLoading
+          ? AudioProcessingState.loading
+          : const {
+              ProcessingState.idle: AudioProcessingState.idle,
+              ProcessingState.loading: AudioProcessingState.loading,
+              ProcessingState.buffering: AudioProcessingState.buffering,
+              ProcessingState.ready: AudioProcessingState.ready,
+              ProcessingState.completed: AudioProcessingState.completed,
+            }[_player.processingState]!,
+      repeatMode: const {
+        LoopMode.off: AudioServiceRepeatMode.none,
+        LoopMode.one: AudioServiceRepeatMode.one,
+        LoopMode.all: AudioServiceRepeatMode.all,
+      }[_player.loopMode]!,
+      shuffleMode: (shuffleModeEnabled)
+          ? AudioServiceShuffleMode.all
+          : AudioServiceShuffleMode.none,
+      playing: playing,
+      updatePosition: _player.position,
+      bufferedPosition: _player.bufferedPosition,
+      speed: _player.speed,
+      queueIndex: currentIndex,
+    ));
+  }
 
   void _listenToPlaybackForNextSong() {
     final playerDurationOffset = GetPlatform.isWindows
@@ -225,25 +190,55 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         : GetPlatform.isLinux
             ? 700
             : 0;
-    _player.positionStream.listen((value) async {
-      if (_player.duration != null && _player.duration?.inSeconds != 0) {
-        if (value.inMilliseconds >=
-            (_player.duration!.inMilliseconds - playerDurationOffset)) {
-          await _triggerNext();
-        }
+    _player.processingStateStream.listen((state) {
+      if (state == ProcessingState.completed) unawaited(_triggerNext());
+    }, onError: (Object _) {
+      // The playback event listener handles native stream errors.
+    });
+    _player.positionStream.listen((value) {
+      if (!isSongLoading &&
+          currentSongUrl != null &&
+          value >= const Duration(seconds: 10)) {
+        _failedTracks.clear();
+      }
+      final duration = _player.duration;
+      if (playerDurationOffset > 0 &&
+          duration != null &&
+          duration.inMilliseconds > playerDurationOffset &&
+          value.inMilliseconds >= duration.inMilliseconds - playerDurationOffset) {
+        unawaited(_triggerNext());
       }
     });
   }
 
   Future<void> _triggerNext() async {
-    if (loopModeEnabled) {
-      await _player.seek(Duration.zero);
-      if (!_player.playing) {
-        _player.play();
-      }
+    if (_advancing ||
+        isSongLoading ||
+        !_playWhenLoaded ||
+        currentSongUrl == null ||
+        !_hasQueueIndex(currentIndex)) {
       return;
     }
-    skipToNext();
+
+    _advancing = true;
+    try {
+      if (loopModeEnabled) {
+        await _player.seek(Duration.zero);
+        if (!_player.playing) unawaited(_playLoadedSong(_loadRequest));
+        return;
+      }
+      final next = _getNextSongIndex();
+      if (_hasQueueIndex(next) && next != currentIndex) {
+        unawaited(skipToQueueItem(next));
+      } else {
+        await pause();
+        await _player.seek(Duration.zero);
+      }
+    } catch (error) {
+      printERROR('Could not advance playback (${error.runtimeType})');
+    } finally {
+      _advancing = false;
+    }
   }
 
   void _listenForSequenceStateChanges() {
@@ -256,11 +251,16 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   void _listenForDurationChanges() {
     _player.durationStream.listen((duration) async {
       final currQueue = queue.value;
-      if (currentIndex == null || currQueue.isEmpty || duration == null) return;
-      final currentSong = queue.value[currentIndex];
-      if (currentSong.duration == null || currentIndex == 0) {
-        final newMediaItem = currentSong.copyWith(duration: duration);
-        mediaItem.add(newMediaItem);
+      if (currentSongUrl == null ||
+          !_hasQueueIndex(currentIndex) ||
+          duration == null) {
+        return;
+      }
+      final currentSong = mediaItem.value;
+      if (duration > Duration.zero &&
+          currentSong?.id == currQueue[currentIndex].id &&
+          currentSong?.duration != duration) {
+        mediaItem.add(currentSong!.copyWith(duration: duration));
       }
     });
   }
@@ -303,15 +303,25 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
   AudioSource _createAudioSource(MediaItem mediaItem) {
     final url = mediaItem.extras!['url'] as String;
-    final headers = StreamAccess.headersFor(url);
-    if (url.contains('/cache') ||
-        (Get.find<SettingsScreenController>().cacheSongs.isTrue &&
-            url.contains("http"))) {
+    final remote = url.startsWith('https://') || url.startsWith('http://');
+    if (!remote) {
+      isPlayingUsingLockCachingSource = false;
+      final file = url.startsWith('file:') ? Uri.parse(url) : Uri.file(url);
+      // The desktop media-kit adapter prepends file:// itself.
+      final source = GetPlatform.isLinux || GetPlatform.isWindows
+          ? Uri(path: file.path)
+          : file;
+      return AudioSource.uri(source, tag: mediaItem);
+    }
+    final cacheSongs = Get.isRegistered<SettingsScreenController>()
+        ? Get.find<SettingsScreenController>().cacheSongs.isTrue
+        : (Hive.isBoxOpen('AppPrefs') &&
+            (Hive.box('AppPrefs').get('cacheSongs') ?? false) == true);
+    if (cacheSongs) {
       printINFO("Playing Using LockCaching");
       isPlayingUsingLockCachingSource = true;
       return LockCachingAudioSource(
         Uri.parse(url),
-        headers: headers,
         cacheFile: File("$_cacheDir/cachedSongs/${mediaItem.id}.mp3"),
         tag: mediaItem,
       );
@@ -321,7 +331,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     isPlayingUsingLockCachingSource = false;
     return AudioSource.uri(
       Uri.tryParse(url)!,
-      headers: headers,
       tag: mediaItem,
     );
   }
@@ -332,51 +341,309 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     if (shuffleModeEnabled) {
       final id = mediaItem_.id;
       final itemIndex = shuffledQueue.indexOf(id);
-      if (currentShuffleIndex > itemIndex) {
-        currentShuffleIndex -= 1;
+      if (itemIndex >= 0) {
+        if (currentShuffleIndex > itemIndex) {
+          currentShuffleIndex -= 1;
+        }
+        shuffledQueue.removeAt(itemIndex);
+        if (currentShuffleIndex >= shuffledQueue.length) {
+          currentShuffleIndex =
+              shuffledQueue.isEmpty ? 0 : shuffledQueue.length - 1;
+        }
       }
-      shuffledQueue.remove(id);
     }
 
     final currentQueue = queue.value;
     final currentSong = mediaItem.value;
     final itemIndex = currentQueue.indexOf(mediaItem_);
-    if (currentIndex > itemIndex) {
-      currentIndex -= 1;
+    if (itemIndex >= 0) {
+      if (currentIndex is int && currentIndex > itemIndex) {
+        currentIndex -= 1;
+      }
+      currentQueue.removeAt(itemIndex);
+      queue.add(currentQueue);
     }
-    currentQueue.remove(mediaItem_);
-    queue.add(currentQueue);
     mediaItem.add(currentSong);
   }
 
+  bool _hasQueueIndex(Object? index) =>
+      index is int && index >= 0 && index < queue.value.length;
+
   @override
   Future<void> play() async {
-    if (currentSongUrl == null ||
-        (GetPlatform.isDesktop &&
-            (_player.duration == null ||
-                _player.duration?.inMilliseconds == 0))) {
-      await customAction("playByIndex", {'index': currentIndex});
+    if (_youtubeEmbed != null) {
+      _playWhenLoaded = true;
+      await _youtubeEmbed!.run('playVideo');
       return;
     }
-    // Workaround for network error pause in case of PlayingUsingLockCachingSource
-    // if (isPlayingUsingLockCachingSource && networkErrorPause) {
-    //   await _player.play();
-    //   Future.delayed(const Duration(seconds: 2)).then((value) {
-    //     if (_player.playing) {
-    //       networkErrorPause = false;
-    //     }
-    //   });
-    //   await _player.play();
-    //   return;
-    // }
-    await _player.play();
+    if (isSongLoading) {
+      _playWhenLoaded = true;
+      return;
+    }
+    _playWhenLoaded = true;
+    if (currentSongUrl == null) {
+      if (!_hasQueueIndex(currentIndex)) return;
+      await _loadSong(queue.value[currentIndex], refresh: true);
+      return;
+    }
+    await _playLoadedSong(_loadRequest);
   }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() {
+    _playWhenLoaded = false;
+    return _youtubeEmbed?.run('pauseVideo') ?? _player.pause();
+  }
+
+  Future<void> _loadSong(
+    MediaItem song, {
+    bool refresh = false,
+    bool retry = false,
+    bool skipFailed = false,
+    bool restore = false,
+    Duration position = Duration.zero,
+  }) async {
+    final request = ++_loadRequest;
+    if (!retry) {
+      _retriedPlayback = false;
+      _embedAttempted = false;
+    }
+    if (!retry && !skipFailed) _failedTracks.clear();
+    _playWhenLoaded = !restore;
+    isSongLoading = true;
+    currentSongUrl = null;
+    isPlayingUsingLockCachingSource = false;
+    playbackState.add(playbackState.value.copyWith(
+      processingState: AudioProcessingState.loading,
+      playing: false,
+      queueIndex: currentIndex,
+      updatePosition: position,
+      bufferedPosition: Duration.zero,
+      errorCode: null,
+      errorMessage: null,
+    ));
+    mediaItem.add(song);
+
+    try {
+      await _youtubeEmbed?.close();
+      if (request != _loadRequest) return;
+      await _player.pause().timeout(const Duration(seconds: 20));
+      if (request != _loadRequest) return;
+      if (GetPlatform.isLinux &&
+          Get.context != null &&
+          _playWhenLoaded &&
+          !_embedAttempted) {
+        final hasLocalSong = ['SongDownloads', 'SongsCache'].any(
+          (box) => Hive.isBoxOpen(box) && Hive.box(box).containsKey(song.id),
+        );
+        if (!hasLocalSong && await _tryYoutubeEmbed(song)) return;
+        if (request != _loadRequest) return;
+        isSongLoading = true;
+      }
+      final stream = await checkNGetUrl(
+        song.id,
+        generateNewUrl: refresh,
+        offlineReplacementUrl: retry,
+      ).timeout(const Duration(seconds: 50));
+      if (request != _loadRequest) return;
+      final audio = stream.audio;
+      if (!stream.playable || audio == null) {
+        await _handleUnplayable(song, stream.statusMSG);
+        return;
+      }
+
+      final sourceDuration =
+          audio.duration > 0 ? Duration(milliseconds: audio.duration) : null;
+      final sourceItem = song.copyWith(
+        duration: sourceDuration ?? song.duration,
+        extras: {...?song.extras, 'url': audio.url},
+      );
+      await _playlistReady;
+      if (request != _loadRequest) return;
+      if (_playList.children.isNotEmpty) {
+        await _playList.clear().timeout(const Duration(seconds: 20));
+      }
+      if (request != _loadRequest) return;
+      _sourceLoadError = null;
+      await _playList
+          .add(_createAudioSource(sourceItem))
+          .timeout(const Duration(seconds: 20));
+      if (request != _loadRequest) return;
+      if (restore && !GetPlatform.isDesktop) {
+        await _player.load().timeout(const Duration(seconds: 20));
+        if (request != _loadRequest) return;
+      }
+      if (position > Duration.zero && (!restore || !GetPlatform.isDesktop)) {
+        await _player.seek(position);
+        if (request != _loadRequest) return;
+      }
+      final loadError = _sourceLoadError;
+      if (loadError != null) throw loadError;
+      currentSongUrl = audio.url;
+      song.extras?['url'] = audio.url;
+      isSongLoading = false;
+      final nativeDuration = _player.duration;
+      final duration = sourceDuration ??
+          (nativeDuration != null && nativeDuration > Duration.zero
+              ? nativeDuration
+              : song.duration);
+      if (duration != song.duration) {
+        mediaItem.add(sourceItem.copyWith(duration: duration));
+      }
+      if (loudnessNormalizationEnabled && GetPlatform.isAndroid) {
+        _normalizeVolume(audio.loudnessDb);
+      }
+      _publishPlaybackState();
+      if (_playWhenLoaded) {
+        await _playLoadedSong(request);
+      } else {
+        await _player.pause();
+      }
+    } catch (error) {
+      await _recoverPlayback(error, request);
+    }
+  }
+
+  Future<void> _playLoadedSong(int request) async {
+    try {
+      await _player.play();
+    } catch (error) {
+      await _recoverPlayback(error, request);
+    }
+  }
+
+  Future<void> _recoverPlayback(Object error, int request) async {
+    if (request != _loadRequest) return;
+    printERROR(
+        'Playback failed for ${mediaItem.value?.id} (${error.runtimeType})');
+    final song = mediaItem.value;
+    if (!_retriedPlayback && _playWhenLoaded && song != null) {
+      _retriedPlayback = true;
+      final position =
+          currentSongUrl == null ? Duration.zero : _player.position;
+      await _loadSong(song, refresh: true, retry: true, position: position);
+      return;
+    }
+    if (song != null) {
+      await _handleUnplayable(song, 'Unable to play this song. Tap Play to retry.');
+    } else {
+      _showPlaybackError('Unable to play this song. Tap Play to retry.');
+    }
+  }
+
+  Future<void> _handleUnplayable(MediaItem song, String message) async {
+    if (_playWhenLoaded && !_embedAttempted && message != 'networkError') {
+      if (await _tryYoutubeEmbed(song)) return;
+    }
+    if (_playWhenLoaded &&
+        message != 'networkError' &&
+        _hasQueueIndex(currentIndex)) {
+      _failedTracks.add(song.id);
+      if (_failedTracks.length < _maxConsecutiveSkips) {
+        final queued = queue.value;
+        final useShuffle = shuffleModeEnabled && shuffledQueue.contains(song.id);
+        final order =
+            useShuffle ? shuffledQueue : queued.map((item) => item.id).toList();
+        final start = useShuffle ? order.indexOf(song.id) : currentIndex as int;
+        final end = useShuffle || queueLoopModeEnabled
+            ? start + order.length
+            : order.length;
+        for (var i = start + 1; i < end; i++) {
+          final slot = i % order.length;
+          final id = order[slot];
+          if (_failedTracks.contains(id)) continue;
+          final index =
+              useShuffle ? queued.indexWhere((item) => item.id == id) : slot;
+          if (index < 0) continue;
+          if (useShuffle) currentShuffleIndex = slot;
+          currentIndex = index;
+          await _loadSong(queued[index], skipFailed: true);
+          return;
+        }
+      }
+    }
+
+    _showPlaybackError(message);
+    try {
+      await _player.pause();
+    } catch (pauseError) {
+      printERROR('Unable to pause failed source (${pauseError.runtimeType})');
+    }
+  }
+
+  Future<bool> _tryYoutubeEmbed(MediaItem song) async {
+    final context = Get.context;
+    final id = song.id.replaceFirst(RegExp(r'^MPED(?=[A-Za-z0-9_-]{11}$)'), '');
+    if (context == null || !RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id)) {
+      return false;
+    }
+
+    final request = _loadRequest;
+    _embedAttempted = true;
+    final embed = YoutubeEmbed();
+    _youtubeEmbed = embed;
+    currentSongUrl = null;
+    isSongLoading = false;
+    playbackState.add(playbackState.value.copyWith(
+      processingState: AudioProcessingState.ready,
+      playing: false,
+    ));
+    final result = await embed.open(context, id, volume: _player.volume * 100,
+        onPosition: (position) {
+      if (request != _loadRequest) return;
+      playbackState.add(playbackState.value.copyWith(updatePosition: position));
+    }, onDuration: (duration) {
+      if (request != _loadRequest || duration <= Duration.zero) return;
+      final current = mediaItem.value;
+      if (current != null &&
+          current.id == song.id &&
+          current.duration != duration) {
+        mediaItem.add(current.copyWith(duration: duration));
+      }
+    }, onPlaying: (playing) {
+      if (request != _loadRequest) return;
+      playbackState.add(playbackState.value.copyWith(playing: playing));
+    });
+    if (identical(_youtubeEmbed, embed)) _youtubeEmbed = null;
+    if (request != _loadRequest) return true;
+
+    if (result == YoutubeEmbedResult.unavailable) return false;
+    playbackState.add(playbackState.value.copyWith(playing: false));
+    if (result == YoutubeEmbedResult.ended && _playWhenLoaded) {
+      if (loopModeEnabled && _hasQueueIndex(currentIndex)) {
+        await _loadSong(queue.value[currentIndex]);
+      } else {
+        final next = _getNextSongIndex();
+        if (_hasQueueIndex(next) && next != currentIndex) {
+          await skipToQueueItem(next);
+        } else {
+          _playWhenLoaded = false;
+          playbackState.add(playbackState.value.copyWith(updatePosition: Duration.zero));
+        }
+      }
+    }
+    return true;
+  }
+
+  void _showPlaybackError(String message) {
+    currentSongUrl = null;
+    isSongLoading = false;
+    playbackState.add(playbackState.value.copyWith(
+      processingState: AudioProcessingState.error,
+      playing: false,
+      errorCode: 1,
+      errorMessage: message,
+    ));
+    if (Get.isRegistered<PlayerController>() && Get.context != null) {
+      Get.find<PlayerController>()
+          .notifyPlayError(message, songId: mediaItem.value?.id);
+    }
+  }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) =>
+      _youtubeEmbed?.run('seekTo', position.inMilliseconds / 1000) ??
+      _player.seek(position);
 
   @override
   Future<void> skipToQueueItem(int index) async {
@@ -385,7 +652,13 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   int _getNextSongIndex() {
-    if (shuffleModeEnabled) {
+    if (shuffleModeEnabled &&
+        shuffledQueue.isEmpty &&
+        queue.value.isNotEmpty &&
+        _hasQueueIndex(currentIndex)) {
+      _shuffleCmd(currentIndex as int);
+    }
+    if (shuffleModeEnabled && shuffledQueue.isNotEmpty) {
       if (currentShuffleIndex + 1 >= shuffledQueue.length) {
         shuffledQueue.shuffle();
         currentShuffleIndex = 0;
@@ -406,7 +679,13 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   int _getPrevSongIndex() {
-    if (shuffleModeEnabled) {
+    if (shuffleModeEnabled &&
+        shuffledQueue.isEmpty &&
+        queue.value.isNotEmpty &&
+        _hasQueueIndex(currentIndex)) {
+      _shuffleCmd(currentIndex as int);
+    }
+    if (shuffleModeEnabled && shuffledQueue.isNotEmpty) {
       if (currentShuffleIndex - 1 < 0) {
         shuffledQueue.shuffle();
         currentShuffleIndex = shuffledQueue.length - 1;
@@ -426,23 +705,25 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
   @override
   Future<void> skipToNext() async {
+    if (!_hasQueueIndex(currentIndex)) return;
     final index = _getNextSongIndex();
     if (index != currentIndex) {
-      if (_player.position != Duration.zero) _player.seek(Duration.zero);
       await customAction("playByIndex", {'index': index});
     } else {
-      _player.seek(Duration.zero);
-      _player.pause();
+      await pause();
+      await seek(Duration.zero);
     }
   }
 
   @override
   Future<void> skipToPrevious() async {
-    if (_player.position.inMilliseconds > 5000) {
-      _player.seek(Duration.zero);
+    if (!_hasQueueIndex(currentIndex)) return;
+    final position = _youtubeEmbed == null ? _player.position : playbackState.value.position;
+    if (position.inMilliseconds > 5000) {
+      await seek(Duration.zero);
       return;
     }
-    _player.seek(Duration.zero);
+    await seek(Duration.zero);
     final index = _getPrevSongIndex();
     if (index != currentIndex) {
       await customAction("playByIndex", {'index': index});
@@ -474,67 +755,22 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     switch (name) {
 
       case 'dispose':
+        _loadRequest++;
+        await _youtubeEmbed?.close();
         await _player.dispose();
         super.stop();
         break;
 
       case 'playByIndex':
-        final songIndex = extras!['index'];
-        currentIndex = songIndex;
-        final isNewUrlReq = extras['newUrl'] ?? false;
-        final currentSong = queue.value[currentIndex];
-        final futureStreamInfo =
-            checkNGetUrl(currentSong.id, generateNewUrl: isNewUrlReq);
-        final bool restoreSession = extras['restoreSession'] ?? false;
-        isSongLoading = true;
-        playbackState.add(playbackState.value
-            .copyWith(processingState: AudioProcessingState.loading));
-        if (_playList.children.isNotEmpty) {
-          await _playList.clear();
-        }
-
-        mediaItem.add(currentSong);
-        final streamInfo = await futureStreamInfo;
-        if (songIndex != currentIndex) {
-          return;
-        } else if (!streamInfo.playable) {
-          currentSongUrl = null;
-          isSongLoading = false;
-          Get.find<PlayerController>().notifyPlayError(streamInfo.statusMSG);
-          playbackState.add(playbackState.value.copyWith(
-              processingState: AudioProcessingState.error,
-              errorCode: 404,
-              errorMessage: streamInfo.statusMSG));
-          return;
-        }
-        currentSongUrl = currentSong.extras!['url'] = streamInfo.audio!.url;
-        playbackState
-            .add(playbackState.value.copyWith(queueIndex: currentIndex));
-        await _playList.add(_createAudioSource(currentSong));
-
-        isSongLoading = false;
-        if (loudnessNormalizationEnabled && GetPlatform.isAndroid) {
-          _normalizeVolume(streamInfo.audio!.loudnessDb);
-        }
-
-        if (restoreSession) {
-          if (!GetPlatform.isDesktop) {
-            final position = extras['position'];
-            await _player.load();
-            await _player.seek(
-              Duration(
-                milliseconds: position,
-              ),
-            );
-            await _player.seek(
-              Duration(
-                milliseconds: position,
-              ),
-            );
-          }
-        } else {
-          await _player.play();
-        }
+        final index = extras?['index'];
+        if (!_hasQueueIndex(index)) return;
+        currentIndex = index;
+        await _loadSong(
+          queue.value[index],
+          refresh: extras?['newUrl'] == true,
+          restore: extras?['restoreSession'] == true,
+          position: Duration(milliseconds: extras?['position'] as int? ?? 0),
+        );
         break;
 
       case 'checkWithCacheDb':
@@ -543,11 +779,14 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
           final songsCacheBox = Hive.box("SongsCache");
           if (!songsCacheBox.containsKey(song.id) &&
               await File("$_cacheDir/cachedSongs/${song.id}.mp3").exists()) {
-            song.extras!['url'] = currentSongUrl;
-            song.extras!['date'] = DateTime.now().millisecondsSinceEpoch;
+            final updatedSong = song.copyWith(extras: {
+              ...?song.extras,
+              'url': currentSongUrl,
+              'date': DateTime.now().millisecondsSinceEpoch,
+            });
             final dbStreamData = Hive.box("SongsUrlCache").get(song.id);
-            final jsonData = MediaItemBuilder.toJson(song);
-            jsonData['duration'] = _player.duration!.inSeconds;
+            final jsonData = MediaItemBuilder.toJson(updatedSong);
+            jsonData['duration'] = (_player.duration ?? Duration.zero).inSeconds;
             // playbility status and info
             jsonData['streamInfo'] = dbStreamData != null
                 ? [
@@ -559,44 +798,24 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
                   ]
                 : null;
             songsCacheBox.put(song.id, jsonData);
-            LibrarySongsController librarySongsController =
-                Get.find<LibrarySongsController>();
-            if (!librarySongsController.isClosed) {
-              librarySongsController.librarySongsList.value =
-                  librarySongsController.librarySongsList.toList() + [song];
+            if (Get.isRegistered<LibrarySongsController>()) {
+              LibrarySongsController librarySongsController =
+                  Get.find<LibrarySongsController>();
+              if (!librarySongsController.isClosed) {
+                librarySongsController.librarySongsList.value =
+                    librarySongsController.librarySongsList.toList() +
+                        [updatedSong];
+              }
             }
           }
         }
         break;
 
       case 'setSourceNPlay':
-        final currMed = (extras!['mediaItem'] as MediaItem);
-        final futureStreamInfo = checkNGetUrl(currMed.id);
-        isSongLoading = true;
+        final song = extras!['mediaItem'] as MediaItem;
         currentIndex = 0;
-        await _playList.clear();
-        mediaItem.add(currMed);
-        queue.add([currMed]);
-        final streamInfo = (await futureStreamInfo);
-        if (!streamInfo.playable) {
-          currentSongUrl = null;
-          isSongLoading = false;
-          Get.find<PlayerController>().notifyPlayError(streamInfo.statusMSG);
-          playbackState.add(playbackState.value
-              .copyWith(processingState: AudioProcessingState.error));
-          return;
-        }
-        currentSongUrl = currMed.extras!['url'] = streamInfo.audio!.url;
-
-        await _playList.add(_createAudioSource(currMed));
-        isSongLoading = false;
-
-        // Normalize audio
-        if (loudnessNormalizationEnabled && GetPlatform.isAndroid) {
-          _normalizeVolume(streamInfo.audio!.loudnessDb);
-        }
-
-        await _player.play();
+        queue.add([song]);
+        await _loadSong(song);
         break;
 
       case 'toggleSkipSilence':
@@ -645,14 +864,22 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         break;
 
       case 'reorderQueue':
-        final oldIndex = extras!['oldIndex'];
-        int newIndex = extras['newIndex'];
+        final oldIndex = extras?['oldIndex'];
+        int? newIndex = extras?['newIndex'];
+        final currentQueue = queue.value;
+        if (oldIndex is! int ||
+            newIndex == null ||
+            oldIndex < 0 ||
+            oldIndex >= currentQueue.length ||
+            !_hasQueueIndex(currentIndex)) {
+          break;
+        }
 
         if (oldIndex < newIndex) {
           newIndex--;
         }
+        newIndex = newIndex.clamp(0, currentQueue.length - 1);
 
-        final currentQueue = queue.value;
         final currentItem = currentQueue[currentIndex];
         final item = currentQueue.removeAt(
           oldIndex,
@@ -682,7 +909,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         break;
 
       case 'setVolume':
-        _player.setVolume(extras!['value'] / 100);
+        final percent = (extras!['value'] as num).toDouble().clamp(0.0, 100.0);
+        await _player.setVolume(percent / 100);
+        await _youtubeEmbed?.run('setVolume', percent);
         break;
 
       case 'shuffleCmd':
@@ -702,10 +931,14 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         break;
 
       case 'clearQueue':
-        customAction("reorderQueue", {'oldIndex': currentIndex, 'newIndex': 0});
+        if (queue.value.isEmpty || !_hasQueueIndex(currentIndex)) break;
+        await customAction(
+            "reorderQueue", {'oldIndex': currentIndex, 'newIndex': 0});
         final newQueue = queue.value;
-        newQueue.removeRange(1, newQueue.length);
-        queue.add(newQueue);
+        if (newQueue.length > 1) {
+          newQueue.removeRange(1, newQueue.length);
+          queue.add(newQueue);
+        }
         if (shuffleModeEnabled) {
           shuffledQueue.clear();
           shuffledQueue.add(newQueue[0].id);
@@ -718,6 +951,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   void _shuffleCmd(int index) {
+    if (!_hasQueueIndex(index)) return;
     final queueIds = queue.value.toList().map((item) => item.id).toList();
     final currentSongId = queueIds.removeAt(index);
     queueIds.shuffle();
@@ -739,7 +973,8 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   }
 
   Future<void> saveSessionData() async {
-    if (Get.find<SettingsScreenController>().restorePlaybackSession.isFalse) {
+    if (Get.isRegistered<SettingsScreenController>() &&
+        Get.find<SettingsScreenController>().restorePlaybackSession.isFalse) {
       return;
     }
     final currQueue = queue.value;
@@ -796,17 +1031,44 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
   @override
   Future<void> stop() async {
+    _loadRequest++;
+    _playWhenLoaded = false;
+    isSongLoading = false;
+    await _youtubeEmbed?.close();
+    await _player.pause();
     await _player.stop();
     return super.stop();
   }
 
 // Work around used [useNewInstanceOfExplode = false] to Fix Connection closed before full header was received issue
-  Future<HMStreamingData> checkNGetUrl(String songId,
-      {bool generateNewUrl = false, bool offlineReplacementUrl = false}) async {
+  bool _isYoutubeCacheEntry(dynamic song) {
+    final source = song['url'];
+    if (source is String && _isLegacyAlternateUrl(source)) return false;
+    final stream = song['streamInfo'];
+    if (stream is! List || stream.length < 2 || stream[1] is! Map) return true;
+    final streamUrl = stream[1]['url'];
+    return streamUrl is! String || !_isLegacyAlternateUrl(streamUrl);
+  }
+
+  bool _isLegacyAlternateUrl(String url) {
+    final host = Uri.tryParse(url)?.host;
+    return host != null &&
+        (host == 'saavncdn.com' || host.endsWith('.saavncdn.com'));
+  }
+
+  Future<HMStreamingData> checkNGetUrl(
+    String songId, {
+    bool generateNewUrl = false,
+    bool offlineReplacementUrl = false,
+  }) async {
+    await _cacheDirectory;
     printINFO("Requested id : $songId");
     final songDownloadsBox = Hive.box("SongDownloads");
+    final cachedSong = (await Hive.openBox("SongsCache")).get(songId);
     if (!offlineReplacementUrl &&
-        (await Hive.openBox("SongsCache")).containsKey(songId)) {
+        cachedSong != null &&
+        _isYoutubeCacheEntry(cachedSong) &&
+        await File("$_cacheDir/cachedSongs/$songId.mp3").exists()) {
       printINFO("Got Song from cachedbox ($songId)");
       // if contains stream Info
       final streamInfo = Hive.box("SongsCache").get(songId)["streamInfo"];
@@ -830,7 +1092,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
           statusMSG: "OK",
           lowQualityAudio: cacheAudioPlaceholder,
           highQualityAudio: cacheAudioPlaceholder);
-    } else if (!offlineReplacementUrl && songDownloadsBox.containsKey(songId)) {
+    } else if (!offlineReplacementUrl &&
+        songDownloadsBox.containsKey(songId) &&
+        _isYoutubeCacheEntry(songDownloadsBox.get(songId))) {
       final song = songDownloadsBox.get(songId);
       final streamInfoJson = song["streamInfo"];
       Audio? audio;
@@ -854,8 +1118,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
           highQualityAudio: audio,
           lowQualityAudio: audio);
 
-      if (path.contains(
-          "${Get.find<SettingsScreenController>().supportDirPath}/Music")) {
+      if ((GetPlatform.isDesktop ||
+              path.contains("${Get.find<SettingsScreenController>().supportDirPath}/Music")) &&
+          await File(path).exists()) {
         return streamInfo;
       }
       //check file access and if file exist in storage
@@ -864,7 +1129,11 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         return streamInfo;
       }
       //in case file doesnot found in storage, song will be played online
-      return checkNGetUrl(songId, offlineReplacementUrl: true);
+      return checkNGetUrl(
+        songId,
+        generateNewUrl: generateNewUrl,
+        offlineReplacementUrl: true,
+      );
     } else {
       //check if song stream url is cached and allocate url accordingly
       final songsUrlCacheBox = Hive.box("SongsUrlCache");
@@ -872,19 +1141,16 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       HMStreamingData? streamInfo;
       if (songsUrlCacheBox.containsKey(songId) && !generateNewUrl) {
         final streamInfoJson = songsUrlCacheBox.get(songId);
-        if (streamInfoJson.runtimeType.toString().contains("Map") &&
-            !isExpired(url: (streamInfoJson['lowQualityAudio']['url']))) {
-          final cached = HMStreamingData.fromJson(streamInfoJson)
-            ..setQualityIndex(qualityIndex as int);
-          // Cached urls can go stale before they expire; verify first.
-          final audio = cached.audio;
-          if (audio != null &&
-              await StreamAccess.isAccessible(audio.url, size: audio.size)) {
-            printINFO("Got cached Url ($songId)");
-            streamInfo = cached;
-          } else {
-            printINFO("Cached Url is stale ($songId), fetching a new one");
-            songsUrlCacheBox.delete(songId);
+        if (streamInfoJson is Map && streamInfoJson['playable'] == true) {
+          try {
+            final cached = HMStreamingData.fromJson(streamInfoJson)
+              ..setQualityIndex(qualityIndex as int);
+            if (cached.audio != null && !isExpired(url: cached.audio!.url)) {
+              printINFO("Got cached Url ($songId)");
+              streamInfo = cached;
+            }
+          } catch (_) {
+            // Resolve the track again if an older cache entry cannot be read.
           }
         }
       }
