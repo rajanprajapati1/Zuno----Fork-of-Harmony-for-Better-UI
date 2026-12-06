@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:hive/hive.dart';
+import 'package:zuno/ui/utils/brand.dart';
 import '../screens/Home/home_screen_controller.dart';
 import '../screens/Settings/settings_screen_controller.dart';
 
@@ -71,6 +73,43 @@ class ModernSideNavBar extends StatelessWidget {
                     controller: controller
                   ),
                 ],
+              ),
+            ),
+          ),
+          // Switch to Movies
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(100),
+              onTap: () {
+                Hive.box('AppPrefs').put('appMode', 'movies');
+                Get.offAllNamed('/');
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.movie_rounded, color: kAccent, size: 18),
+                    SizedBox(width: 8),
+                    Text(
+                      'Switch to Movies',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

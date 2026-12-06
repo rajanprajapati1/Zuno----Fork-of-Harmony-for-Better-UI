@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zuno/ui/utils/brand.dart';
@@ -89,33 +90,103 @@ class HomeScreen extends StatelessWidget {
               : const SizedBox.shrink(),
         ),
         body: Obx(
-          () => Row(
-            children: <Widget>[
-              // create a navigation rail
-              settingsScreenController.isBottomNavBarEnabled.isFalse
-                  ? const ModernSideNavBar()
-                  : const SizedBox(
-                      width: 0,
-                    ),
-              //const VerticalDivider(thickness: 1, width: 2),
-              Expanded(
-                child: _TabSwipe(
-                    enabled:
-                        settingsScreenController.isBottomNavBarEnabled.isTrue,
-                    child: Obx(() => AnimatedScreenTransition(
-                    enabled: settingsScreenController
-                        .isTransitionAnimationDisabled.isFalse,
-                    resverse: homeScreenController.reverseAnimationtransiton,
-                    horizontalTransition:
-                        settingsScreenController.isBottomNavBarEnabled.isTrue,
-                    child: Center(
-                      key: ValueKey<int>(homeScreenController.tabIndex.value),
-                      child: const Body(),
-                    )))),
+          () => Stack(
+            children: [
+              Row(
+                children: <Widget>[
+                  // create a navigation rail
+                  settingsScreenController.isBottomNavBarEnabled.isFalse
+                      ? const ModernSideNavBar()
+                      : const SizedBox(
+                          width: 0,
+                        ),
+                  //const VerticalDivider(thickness: 1, width: 2),
+                  Expanded(
+                    child: _TabSwipe(
+                        enabled:
+                            settingsScreenController.isBottomNavBarEnabled.isTrue,
+                        child: Obx(() => AnimatedScreenTransition(
+                        enabled: settingsScreenController
+                            .isTransitionAnimationDisabled.isFalse,
+                        resverse: homeScreenController.reverseAnimationtransiton,
+                        horizontalTransition:
+                            settingsScreenController.isBottomNavBarEnabled.isTrue,
+                        child: Center(
+                          key: ValueKey<int>(homeScreenController.tabIndex.value),
+                          child: const Body(),
+                        )))),
+                  ),
+                ],
               ),
+              if (settingsScreenController.isBottomNavBarEnabled.isTrue)
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 8,
+                  right: 14,
+                  child: _buildMobileTopActions(homeScreenController),
+                ),
             ],
           ),
         ));
+  }
+
+  void _switchToMovies() {
+    Hive.box('AppPrefs').put('appMode', 'movies');
+    Get.offAllNamed('/');
+  }
+
+  Widget _buildMobileTopActions(HomeScreenController homeScreenController) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(100),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.14),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: 'Switch to Movies',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(100),
+                  onTap: _switchToMovies,
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(
+                      Icons.movie_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Tooltip(
+                message: 'Settings',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(100),
+                  onTap: () => homeScreenController.onBottonBarTabSelected(4),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(
+                      Icons.settings_rounded,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
