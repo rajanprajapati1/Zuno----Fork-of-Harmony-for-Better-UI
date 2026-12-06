@@ -1274,12 +1274,11 @@ packages:
   terminate_restart:
     dependency: "direct main"
     description:
-      path: "."
-      ref: eb505e07e11d0fe1f5c03993e707c6678428c353
-      resolved-ref: eb505e07e11d0fe1f5c03993e707c6678428c353
-      url: "https://github.com/anandnet/terminate_restart.git"
-    source: git
-    version: "1.0.7"
+      name: terminate_restart
+      sha256: "2759a4215f7c216cc140133fd4ad0e44ed03b4c655d20f64633474dafc414c4a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.0"
   test_api:
     dependency: transitive
     description:
