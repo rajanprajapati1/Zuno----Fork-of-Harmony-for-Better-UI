@@ -8,8 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_windows/webview_windows.dart' as win_wv;
 import 'package:zuno/services/movie_stream_service.dart';
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:zuno/ui/widgets/motion.dart';
+import 'package:zuno/ui/widgets/movie_theme.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 
 /// In-app video player that uses WebView to play content via embed URLs
@@ -42,11 +42,9 @@ class VideoPlayerScreen extends StatefulWidget {
     String? imdbId,
     int initialSourceIndex = 0,
   }) {
-    final sources =
-        _resolveService().getMovieSources(tmdbId, imdbId: imdbId);
-    final idx = sources.isEmpty
-        ? 0
-        : initialSourceIndex.clamp(0, sources.length - 1);
+    final sources = _resolveService().getMovieSources(tmdbId, imdbId: imdbId);
+    final idx =
+        sources.isEmpty ? 0 : initialSourceIndex.clamp(0, sources.length - 1);
     final url = sources.isNotEmpty
         ? sources[idx].url
         : 'https://vidlink.pro/movie/$tmdbId?primaryColor=FF6F61&autoplay=true';
@@ -75,9 +73,8 @@ class VideoPlayerScreen extends StatefulWidget {
       episode,
       imdbId: imdbId,
     );
-    final idx = sources.isEmpty
-        ? 0
-        : initialSourceIndex.clamp(0, sources.length - 1);
+    final idx =
+        sources.isEmpty ? 0 : initialSourceIndex.clamp(0, sources.length - 1);
     final url = sources.isNotEmpty
         ? sources[idx].url
         : 'https://vidlink.pro/tv/$tmdbId/$season/$episode?primaryColor=FF6F61&autoplay=true';
@@ -223,8 +220,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   NavigationDecision _handleNavigation(NavigationRequest request) {
     final uri = Uri.tryParse(request.url);
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https')) {
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return NavigationDecision.prevent;
     }
 
@@ -364,7 +360,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   void _showServerSwitcherSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: kSheetSurface,
+      backgroundColor: movieSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -389,7 +385,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 const SizedBox(height: 14),
                 Text(
                   'Switch Server',
-                  style: sectionFont(size: 19, color: Colors.white),
+                  style: movieSectionTitle(size: 19, color: Colors.white),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -412,7 +408,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                             _switchServer(idx);
                           },
                           borderRadius: BorderRadius.circular(12),
-                          focusColor: kAccent,
+                          focusColor: movieAccent,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -420,12 +416,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? kAccent.withValues(alpha: 0.16)
+                                  ? movieAccent.withValues(alpha: 0.16)
                                   : Colors.white.withValues(alpha: 0.05),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected
-                                    ? kAccent
+                                    ? movieAccent
                                     : Colors.white.withValues(alpha: 0.08),
                               ),
                             ),
@@ -436,7 +432,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                       ? Icons.play_circle_filled_rounded
                                       : Icons.dns_rounded,
                                   color:
-                                      isSelected ? kAccent : Colors.white70,
+                                      isSelected ? movieAccent : Colors.white70,
                                   size: 22,
                                 ),
                                 const SizedBox(width: 12),
@@ -459,7 +455,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? kAccent
+                                        ? movieAccent
                                         : Colors.white.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
@@ -495,18 +491,18 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         child: TVFocusWrapper(
           onTap: _showServerSwitcherSheet,
           borderRadius: BorderRadius.circular(20),
-          focusColor: kAccent,
+          focusColor: movieAccent,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: kAccent.withValues(alpha: 0.18),
+              color: movieAccent.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: kAccent.withValues(alpha: 0.65)),
+              border: Border.all(color: movieAccent.withValues(alpha: 0.65)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.dns_rounded, color: kAccent, size: 15),
+                const Icon(Icons.dns_rounded, color: movieAccent, size: 15),
                 const SizedBox(width: 5),
                 Text(
                   _currentSource.name,
@@ -532,72 +528,86 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Widget _buildExternalDesktopBody() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.open_in_new_rounded, size: 56, color: kAccent),
-            const SizedBox(height: 18),
-            Text(
-              'Playing via ${_currentSource.name}',
-              style: sectionFont(size: 20, color: Colors.white),
-              textAlign: TextAlign.center,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Material(
+            color: movieSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: const BorderSide(color: movieOutline),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Opened in your external browser. Switch servers below if needed.',
-              style: TextStyle(color: Colors.grey[400], fontSize: 14),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 22),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: List.generate(_sources.length, (idx) {
-                final src = _sources[idx];
-                final selected = idx == _currentIndex;
-                return ChoiceChip(
-                  label: Text('${src.name} (${src.quality})'),
-                  selected: selected,
-                  selectedColor: kAccent,
-                  backgroundColor: kSheetSurface,
-                  labelStyle: TextStyle(
-                    color: selected ? Colors.white : Colors.white70,
-                    fontWeight:
-                        selected ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 12.5,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.open_in_new_rounded,
+                      size: 56, color: movieAccent),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Playing via ${_currentSource.name}',
+                    style: movieSectionTitle(size: 20, color: Colors.white),
+                    textAlign: TextAlign.center,
                   ),
-                  side: BorderSide(
-                    color: selected
-                        ? kAccent
-                        : Colors.white.withValues(alpha: 0.12),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Opened in your external browser. Switch servers below if needed.',
+                    style: TextStyle(color: Colors.grey[400], fontSize: 14),
+                    textAlign: TextAlign.center,
                   ),
-                  onSelected: (_) => _switchServer(idx),
-                );
-              }),
-            ),
-            const SizedBox(height: 26),
-            PressScale(
-              child: ElevatedButton.icon(
-                onPressed: _launchInBrowser,
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Open in Browser'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: kAccent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 14,
+                  const SizedBox(height: 22),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: List.generate(_sources.length, (idx) {
+                      final src = _sources[idx];
+                      final selected = idx == _currentIndex;
+                      return ChoiceChip(
+                        label: Text('${src.name} (${src.quality})'),
+                        selected: selected,
+                        selectedColor: movieAccent,
+                        backgroundColor: movieSurface,
+                        labelStyle: TextStyle(
+                          color: selected ? movieInk : Colors.white70,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 12.5,
+                        ),
+                        side: BorderSide(
+                          color: selected
+                              ? movieAccent
+                              : Colors.white.withValues(alpha: 0.12),
+                        ),
+                        onSelected: (_) => _switchServer(idx),
+                      );
+                    }),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 26),
+                  PressScale(
+                    child: ElevatedButton.icon(
+                      onPressed: _launchInBrowser,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Open in Browser'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: movieAccent,
+                        foregroundColor: movieInk,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -613,11 +623,11 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       appBar: _isFullscreen
           ? null
           : AppBar(
-              backgroundColor: const Color(0xFF0E0B0B),
+              backgroundColor: movieBackground,
               elevation: 0,
               leading: TVFocusWrapper(
                 onTap: () => Navigator.pop(context),
-                focusColor: kAccent,
+                focusColor: movieAccent,
                 child: const Icon(Icons.arrow_back, color: Colors.white),
               ),
               title: Text(
@@ -635,7 +645,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 if (!showExternalDesktop)
                   IconButton(
                     tooltip: 'Reload',
-                    icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                    icon:
+                        const Icon(Icons.refresh_rounded, color: Colors.white),
                     onPressed: _reloadPlayer,
                   ),
                 if (_isWindows && !showExternalDesktop)
@@ -648,7 +659,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 if (!_isWindows && !_isOtherDesktop)
                   TVFocusWrapper(
                     onTap: _toggleFullscreen,
-                    focusColor: kAccent,
+                    focusColor: movieAccent,
                     child: Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: Icon(
@@ -677,7 +688,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(color: kAccent),
+                          const CircularProgressIndicator(color: movieAccent),
                           const SizedBox(height: 16),
                           Text(
                             'Loading ${_currentSource.name}...',

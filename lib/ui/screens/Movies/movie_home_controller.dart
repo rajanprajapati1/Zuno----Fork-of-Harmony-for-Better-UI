@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:zuno/models/movie.dart';
+import 'package:zuno/models/tv_show.dart';
 import 'package:zuno/services/movie_stream_service.dart';
 import 'package:zuno/services/tmdb_service.dart';
 
@@ -7,6 +8,7 @@ class MovieHomeController extends GetxController {
   final TmdbService _tmdbService = Get.find<TmdbService>();
 
   final trendingMovies = <Movie>[].obs;
+  final featuredSeries = <TvShow>[].obs;
   final popularMovies = <Movie>[].obs;
   final topRatedMovies = <Movie>[].obs;
   final nowPlayingMovies = <Movie>[].obs;
@@ -21,9 +23,6 @@ class MovieHomeController extends GetxController {
   final isLoading = true.obs;
   final selectedTabIndex = 0.obs;
 
-  Movie? get bannerMovie =>
-      trendingMovies.isNotEmpty ? trendingMovies.first : null;
-
   @override
   void onInit() {
     super.onInit();
@@ -31,7 +30,7 @@ class MovieHomeController extends GetxController {
       Get.put(MovieStreamService());
     }
     Get.find<MovieStreamService>().ensureInitialized();
-    loadContent();
+    refresh();
   }
 
   Future<void> loadContent() async {
@@ -84,6 +83,14 @@ class MovieHomeController extends GetxController {
     trendingMovies.value = await _tmdbService.getTrending();
   }
 
+  Future<void> _loadFeaturedSeries() async {
+    try {
+      featuredSeries.value = await _tmdbService.getTrendingTv();
+    } catch (error) {
+      printError(info: 'Error loading featured series: $error');
+    }
+  }
+
   Future<void> _loadPopular() async {
     popularMovies.value = await _tmdbService.getPopular();
   }
@@ -109,6 +116,6 @@ class MovieHomeController extends GetxController {
   }
 
   Future<void> refresh() async {
-    await loadContent();
+    await Future.wait([loadContent(), _loadFeaturedSeries()]);
   }
 }

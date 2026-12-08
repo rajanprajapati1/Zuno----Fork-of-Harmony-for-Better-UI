@@ -1,22 +1,20 @@
-import 'dart:ui';
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:zuno/ui/utils/brand.dart';
 import 'package:get/get.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:audio_service/audio_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:zuno/models/media_Item_builder.dart';
 import 'package:zuno/ui/widgets/image_widget.dart';
 import 'package:zuno/ui/widgets/now_playing_overlay.dart';
 import 'package:zuno/ui/widgets/made_by_refresh.dart';
 import 'package:zuno/ui/widgets/motion.dart';
+import 'package:zuno/ui/widgets/music_release_carousel.dart';
 
 import '../Search/components/desktop_search_bar.dart';
 import 'package:zuno/ui/screens/Search/search_screen_controller.dart';
 import 'package:zuno/ui/widgets/animated_screen_transition.dart';
 import '../Library/library_combined.dart';
-import '../../widgets/side_nav_bar.dart';
 import '../../widgets/modern_side_nav_bar.dart';
 import '../Library/library.dart';
 import '../Search/search_screen.dart';
@@ -47,7 +45,7 @@ class HomeScreen extends StatelessWidget {
         floatingActionButton: Obx(
           () => ((homeScreenController.tabIndex.value == 0 &&
                           !GetPlatform.isDesktop) ||
-                       homeScreenController.tabIndex.value == 2) &&
+                      homeScreenController.tabIndex.value == 2) &&
                   settingsScreenController.isBottomNavBarEnabled.isFalse
               ? Obx(
                   () => Padding(
@@ -89,8 +87,8 @@ class HomeScreen extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
         ),
-        body: Obx(
-          () => Stack(
+        body: Obx(() {
+          final body = Stack(
             children: [
               Row(
                 children: <Widget>[
@@ -103,90 +101,47 @@ class HomeScreen extends StatelessWidget {
                   //const VerticalDivider(thickness: 1, width: 2),
                   Expanded(
                     child: _TabSwipe(
-                        enabled:
-                            settingsScreenController.isBottomNavBarEnabled.isTrue,
-                        child: Obx(() => AnimatedScreenTransition(
                         enabled: settingsScreenController
-                            .isTransitionAnimationDisabled.isFalse,
-                        resverse: homeScreenController.reverseAnimationtransiton,
-                        horizontalTransition:
-                            settingsScreenController.isBottomNavBarEnabled.isTrue,
-                        child: Center(
-                          key: ValueKey<int>(homeScreenController.tabIndex.value),
-                          child: const Body(),
-                        )))),
+                            .isBottomNavBarEnabled.isTrue,
+                        child: Obx(() => AnimatedScreenTransition(
+                            enabled: settingsScreenController
+                                .isTransitionAnimationDisabled.isFalse,
+                            resverse:
+                                homeScreenController.reverseAnimationtransiton,
+                            horizontalTransition: settingsScreenController
+                                .isBottomNavBarEnabled.isTrue,
+                            child: Center(
+                              key: ValueKey<int>(
+                                  homeScreenController.tabIndex.value),
+                              child: const Body(),
+                            )))),
                   ),
                 ],
               ),
-              if (settingsScreenController.isBottomNavBarEnabled.isTrue)
-                Positioned(
-                  top: MediaQuery.of(context).padding.top + 8,
-                  right: 14,
-                  child: _buildMobileTopActions(homeScreenController),
-                ),
             ],
-          ),
-        ));
+          );
+          if (homeScreenController.tabIndex.value != 0) {
+            return body;
+          }
+          final scrollBehavior = ScrollConfiguration.of(context);
+          return MadeByRefresh(
+            isMovies: false,
+            onSwitch: _switchToMovies,
+            onSettings: () => SettingsScreen.open(context),
+            child: ScrollConfiguration(
+              behavior: scrollBehavior.copyWith(dragDevices: {
+                ...scrollBehavior.dragDevices,
+                PointerDeviceKind.mouse,
+              }),
+              child: body,
+            ),
+          );
+        }));
   }
 
   void _switchToMovies() {
     Hive.box('AppPrefs').put('appMode', 'movies');
     Get.offAllNamed('/');
-  }
-
-  Widget _buildMobileTopActions(HomeScreenController homeScreenController) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(100),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.14),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Tooltip(
-                message: 'Switch to Movies',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(100),
-                  onTap: _switchToMovies,
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(
-                      Icons.movie_rounded,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Tooltip(
-                message: 'Settings',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(100),
-                  onTap: () => homeScreenController.onBottonBarTabSelected(4),
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(
-                      Icons.settings_rounded,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -207,38 +162,27 @@ class Body extends StatelessWidget {
             : size.height < 750
                 ? 80.0
                 : 85.0;
-    final leftPadding =
-        settingsScreenController.isBottomNavBarEnabled.isTrue ? 20.0 : 20.0;
-    
+
     Widget content;
     final tab = homeScreenController.tabIndex.value;
     if (tab == 0) {
-      content = _buildHomeTab(context, homeScreenController, topPadding);
+      return _buildHomeTab(context, homeScreenController, topPadding);
     } else if (settingsScreenController.isBottomNavBarEnabled.isTrue) {
-      // Bottom tabs: Home, Search, Library, Favourites, Settings
+      // Bottom tabs: Home, Search, Library, Favourites
       content = switch (tab) {
         1 => const SearchScreen(),
         2 => const CombinedLibrary(),
         3 => const FavouritesScreen(),
-        4 => const SettingsScreen(isBottomNavActive: true),
         _ => Center(child: Text("$tab")),
       };
     } else if (homeScreenController.tabIndex.value == 1) {
-      content = settingsScreenController.isBottomNavBarEnabled.isTrue
-          ? const SearchScreen()
-          : const SongsLibraryWidget();
+      content = const SongsLibraryWidget();
     } else if (homeScreenController.tabIndex.value == 2) {
-      content = settingsScreenController.isBottomNavBarEnabled.isTrue
-          ? const CombinedLibrary()
-          : const PlaylistNAlbumLibraryWidget(isAlbumContent: false);
+      content = const PlaylistNAlbumLibraryWidget(isAlbumContent: false);
     } else if (homeScreenController.tabIndex.value == 3) {
-      content = settingsScreenController.isBottomNavBarEnabled.isTrue
-          ? const SettingsScreen(isBottomNavActive: true)
-          : const PlaylistNAlbumLibraryWidget();
+      content = const PlaylistNAlbumLibraryWidget();
     } else if (homeScreenController.tabIndex.value == 4) {
       content = const LibraryArtistWidget();
-    } else if (homeScreenController.tabIndex.value == 5) {
-      content = const SettingsScreen();
     } else {
       content = Center(
         child: Text("${homeScreenController.tabIndex.value}"),
@@ -246,12 +190,13 @@ class Body extends StatelessWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.only(left: leftPadding, right: 10.0),
+      padding: const EdgeInsets.only(left: 20, right: 10),
       child: content,
     );
   }
 
-  Widget _buildHomeTab(BuildContext context, HomeScreenController homeScreenController, double topPadding) {
+  Widget _buildHomeTab(BuildContext context,
+      HomeScreenController homeScreenController, double topPadding) {
     return Stack(
       children: [
         GestureDetector(
@@ -266,67 +211,73 @@ class Body extends StatelessWidget {
           },
           child: Obx(
             () => homeScreenController.networkError.isTrue
-                ? SizedBox(
-                    height: MediaQuery.of(context).size.height - 180,
-                    child: Column(
-                      children: [
-                        Align(
-                          alignment: Alignment.topLeft,
-                          child: Text(
-                            "home".tr,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        Expanded(
-                          child: Center(
-                            child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    "networkError1".tr,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
-                                  ),
-                                  const SizedBox(
-                                    height: 10,
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 15, vertical: 10),
-                                    decoration: BoxDecoration(
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge!
-                                            .color,
-                                        borderRadius:
-                                            BorderRadius.circular(10)),
-                                    child: InkWell(
-                                      onTap: () {
-                                        homeScreenController
-                                            .loadContentFromNetwork();
-                                      },
-                                      child: Text(
-                                        "retry".tr,
-                                        style: TextStyle(
-                                            color: Theme.of(context)
-                                                .canvasColor),
+                ? SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                        parent: ClampingScrollPhysics()),
+                    child: SizedBox(
+                      height: MediaQuery.of(context).size.height - 180,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      "networkError1".tr,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                    const SizedBox(
+                                      height: 10,
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 15, vertical: 10),
+                                      decoration: BoxDecoration(
+                                          color: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge!
+                                              .color,
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                      child: InkWell(
+                                        onTap: () {
+                                          homeScreenController
+                                              .loadContentFromNetwork();
+                                        },
+                                        child: Text(
+                                          "retry".tr,
+                                          style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .canvasColor),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ]),
-                          ),
-                        )
-                      ],
+                                  ]),
+                            ),
+                          )
+                        ],
+                      ),
                     ),
                   )
                 : Obx(() {
                     // dispose all detachached scroll controllers
                     homeScreenController.disposeDetachedScrollControllers();
-                    final items = homeScreenController
-                            .isContentFetched.value
+                    final releases = homeScreenController.featuredReleases;
+                    final items = homeScreenController.isContentFetched.value
                         ? [
-                            if (!GetPlatform.isDesktop) const _Greeting(),
+                            if (releases.isNotEmpty)
+                              MusicReleaseCarousel(
+                                key: ValueKey(releases.length),
+                                albums: releases,
+                                onOpen: (album) => Get.toNamed(
+                                  ScreenNavigationSetup.albumScreen,
+                                  id: ScreenNavigationSetup.id,
+                                  arguments: [album, album.browseId],
+                                ),
+                              ),
                             const _ExploreShortcutRow(),
                             if (!GetPlatform.isDesktop) const _RecentlyPlayed(),
                             Obx(() {
@@ -340,35 +291,40 @@ class Body extends StatelessWidget {
                             }),
                             // Added: Your Favorites section from library
                             Obx(() {
-                              final libSongsController = Get.find<LibrarySongsController>();
-                              if (libSongsController.librarySongsList.isEmpty) return const SizedBox.shrink();
-                              
-                              final favSongs = libSongsController.librarySongsList
+                              final libSongsController =
+                                  Get.find<LibrarySongsController>();
+                              if (libSongsController.librarySongsList.isEmpty)
+                                return const SizedBox.shrink();
+
+                              final favSongs = libSongsController
+                                  .librarySongsList
                                   .where((s) => s.extras?['isFavorite'] == true)
                                   .toList();
-                              
-                              if (favSongs.isEmpty) return const SizedBox.shrink();
-                              
+
+                              if (favSongs.isEmpty)
+                                return const SizedBox.shrink();
+
                               final scrollController = ScrollController();
-                              homeScreenController.contentScrollControllers.add(scrollController);
-                              
+                              homeScreenController.contentScrollControllers
+                                  .add(scrollController);
+
                               return QuickPicksWidget(
                                 content: QuickPicks(
-                                  favSongs.length > 20 ? favSongs.sublist(0, 20) : favSongs,
+                                  favSongs.length > 20
+                                      ? favSongs.sublist(0, 20)
+                                      : favSongs,
                                   title: "Your Favorites",
                                 ),
                                 scrollController: scrollController,
                               );
                             }),
-                            ...getWidgetList(
-                                homeScreenController.middleContent,
+                            ...getWidgetList(homeScreenController.middleContent,
                                 homeScreenController),
-                            ...getWidgetList(
-                                homeScreenController.fixedContent,
+                            ...getWidgetList(homeScreenController.fixedContent,
                                 homeScreenController)
                           ]
                         : [const HomeShimmer()];
-                    final list = ListView.builder(
+                    return ListView.builder(
                       physics: const AlwaysScrollableScrollPhysics(
                           parent: ClampingScrollPhysics()),
                       padding: EdgeInsets.only(
@@ -378,15 +334,14 @@ class Body extends StatelessWidget {
                               : MediaQuery.of(context).padding.top + 4),
                       itemCount: items.length,
                       // sections fade/slide in, staggered from the top
-                      itemBuilder: (context, index) =>
-                          items[index].appear(index: index),
-                    );
-                    if (GetPlatform.isDesktop) return list;
-                    // pull down: "Made by ❤️ Rajan" + refresh
-                    return MadeByRefresh(
-                      onRefresh: () => homeScreenController
-                          .loadContentFromNetwork(silent: true),
-                      child: list,
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        if (item is MusicReleaseCarousel) return item;
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 20, right: 10),
+                          child: item.appear(index: index),
+                        );
+                      },
                     );
                   }),
           ),
@@ -398,7 +353,7 @@ class Body extends StatelessWidget {
               return SizedBox(
                 width: constraints.maxWidth > 800
                     ? 800
-                    : constraints.maxWidth - 40,
+                    : (constraints.maxWidth - 40).clamp(0.0, 800.0),
                 child: const Padding(
                     padding: EdgeInsets.only(top: 15.0),
                     child: DesktopSearchBar()),
@@ -436,7 +391,7 @@ class _ExploreShortcutRow extends StatelessWidget {
           children: [
             _ShortcutPill(
               icon: Icons.explore_rounded,
-              label: 'New Releases',
+              label: 'Browse releases',
               onTap: () => Get.toNamed(
                 ScreenNavigationSetup.exploreScreen,
                 id: ScreenNavigationSetup.id,
@@ -522,7 +477,7 @@ class _TabSwipe extends StatefulWidget {
 }
 
 class _TabSwipeState extends State<_TabSwipe> {
-  static const _tabCount = 5;
+  static const _tabCount = 4;
   double _dx = 0;
 
   void _end(DragEndDetails d) {
@@ -547,54 +502,6 @@ class _TabSwipeState extends State<_TabSwipe> {
       onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
       onHorizontalDragEnd: _end,
       child: widget.child,
-    );
-  }
-}
-
-/// Home header: bell + profile actions and a big condensed "Home" title.
-class _Greeting extends StatelessWidget {
-  const _Greeting();
-
-  @override
-  Widget build(BuildContext context) {
-    final textColor =
-        Theme.of(context).textTheme.titleLarge?.color ?? Colors.white;
-    return Padding(
-      padding: const EdgeInsets.only(left: 2, bottom: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Notifications',
-                icon: SvgPicture.asset('assets/icons/notifications-outline.svg',
-                    width: 25,
-                    height: 25,
-                    colorFilter:
-                        ColorFilter.mode(textColor, BlendMode.srcIn)),
-                onPressed: () {},
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'settings'.tr,
-                icon: SvgPicture.asset('assets/icons/person-outline.svg',
-                    width: 25,
-                    height: 25,
-                    colorFilter:
-                        ColorFilter.mode(textColor, BlendMode.srcIn)),
-                onPressed: () =>
-                    Get.find<HomeScreenController>().onBottonBarTabSelected(4),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text('home'.tr,
-              style: headerFont(color: textColor)),
-        ],
-      ),
     );
   }
 }
@@ -641,8 +548,7 @@ class _RecentlyPlayed extends StatelessWidget {
                       separatorBuilder: (_, __) => const SizedBox(width: 10),
                       itemBuilder: (context, i) => PressScale(
                           child: InkWell(
-                        onTap: () =>
-                            playerController.pushSongToQueue(songs[i]),
+                        onTap: () => playerController.pushSongToQueue(songs[i]),
                         child: SizedBox(
                           width: 100,
                           child: Column(
@@ -658,7 +564,7 @@ class _RecentlyPlayed extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                      color: textColor.withOpacity(0.75),
+                                      color: textColor.withValues(alpha: 0.75),
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w500)),
                             ],

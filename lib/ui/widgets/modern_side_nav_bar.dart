@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hive/hive.dart';
-import 'package:zuno/ui/utils/brand.dart';
 import '../screens/Home/home_screen_controller.dart';
 import '../screens/Settings/settings_screen_controller.dart';
 
@@ -11,7 +9,8 @@ class ModernSideNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final HomeScreenController controller = Get.find<HomeScreenController>();
-    final SettingsScreenController settingsScreenController = Get.find<SettingsScreenController>();
+    final SettingsScreenController settingsScreenController =
+        Get.find<SettingsScreenController>();
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -42,74 +41,20 @@ class ModernSideNavBar extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.zero,
                 children: [
-                  _buildNavMenuItem(
-                    context, 
-                    index: 0, 
-                    label: "Home", 
-                    controller: controller
-                  ),
-                  _buildNavMenuItem(
-                    context, 
-                    index: 1, 
-                    label: settingsScreenController.isBottomNavBarEnabled.isTrue ? "Search" : "Songs", 
-                    controller: controller
-                  ),
-                  _buildNavMenuItem(
-                    context, 
-                    index: 2, 
-                    label: "Playlists", 
-                    controller: controller
-                  ),
-                  _buildNavMenuItem(
-                    context, 
-                    index: 4, 
-                    label: "Artists", 
-                    controller: controller
-                  ),
-                  _buildNavMenuItem(
-                    context, 
-                    index: 5, 
-                    label: "Settings", 
-                    controller: controller
-                  ),
+                  _buildNavMenuItem(context,
+                      index: 0, label: "Home", controller: controller),
+                  _buildNavMenuItem(context,
+                      index: 1,
+                      label:
+                          settingsScreenController.isBottomNavBarEnabled.isTrue
+                              ? "Search"
+                              : "Songs",
+                      controller: controller),
+                  _buildNavMenuItem(context,
+                      index: 2, label: "Playlists", controller: controller),
+                  _buildNavMenuItem(context,
+                      index: 4, label: "Artists", controller: controller),
                 ],
-              ),
-            ),
-          ),
-          // Switch to Movies
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(100),
-              onTap: () {
-                Hive.box('AppPrefs').put('appMode', 'movies');
-                Get.offAllNamed('/');
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(100),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.12),
-                  ),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.movie_rounded, color: kAccent, size: 18),
-                    SizedBox(width: 8),
-                    Text(
-                      'Switch to Movies',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ),
@@ -140,9 +85,11 @@ class ModernSideNavBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(100),
-              color: isSelected && isDark 
-                  ? Colors.white.withOpacity(0.08) 
-                  : isSelected ? theme.colorScheme.primary.withOpacity(0.12) : Colors.transparent,
+              color: isSelected && isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : isSelected
+                      ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                      : Colors.transparent,
             ),
             child: Text(
               label,
@@ -150,7 +97,7 @@ class ModernSideNavBar extends StatelessWidget {
                 fontSize: 14,
                 fontFamily: 'Inter',
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: isSelected 
+                color: isSelected
                     ? (isDark ? Colors.white : theme.colorScheme.primary)
                     : Colors.grey[isDark ? 500 : 700],
                 letterSpacing: -0.4,

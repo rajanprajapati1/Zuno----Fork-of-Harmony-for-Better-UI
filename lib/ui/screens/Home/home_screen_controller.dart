@@ -28,6 +28,7 @@ class HomeScreenController extends GetxController {
   final quickPicks = QuickPicks([]).obs;
   final middleContent = [].obs;
   final fixedContent = [].obs;
+  final _newReleases = <Album>[].obs;
   final showVersionDialog = true.obs;
   //isHomeScreenOnTop var only useful if bottom nav enabled
   final isHomeSreenOnTop = true.obs;
@@ -38,7 +39,74 @@ class HomeScreenController extends GetxController {
   onInit() {
     super.onInit();
     loadContent();
+    _loadNewReleases();
     if (updateCheckFlag) _checkNewVersion();
+  }
+
+  List<Album> get featuredReleases {
+    if (_newReleases.isNotEmpty) return _newReleases.toList();
+
+    return _featuredAlbums(
+      fixedContent
+          .whereType<AlbumContent>()
+          .where((section) => _isNewReleases(section.title))
+          .expand((section) => section.albumList),
+    );
+  }
+
+  Future<void> _loadNewReleases() async {
+    try {
+      final explore = await _musicServices.getExplore();
+      final sections = List<Map<String, dynamic>>.from(
+        explore['sections'] as List? ?? const [],
+      );
+      final releases = _featuredAlbums(
+        sections.where((section) => _isNewReleases(section['title'])).expand(
+            (section) => (section['contents'] as List).whereType<Album>()),
+      );
+
+      if (releases.isNotEmpty) {
+        if (!isClosed) _newReleases.assignAll(releases);
+        return;
+      }
+
+      final buttons = List<Map<String, dynamic>>.from(
+        explore['buttons'] as List? ?? const [],
+      );
+      final target = buttons.firstWhereOrNull((button) =>
+          _isNewReleases(button['title']) ||
+          button['browseId'].toString().contains('new_releases'));
+      if (target == null || isClosed) return;
+
+      final browse = await _musicServices.getBrowseSection(
+        target['browseId'] as String,
+        params: target['params'] as String?,
+      );
+      if (isClosed) return;
+
+      final sectionsFromBrowse = List<Map<String, dynamic>>.from(
+        browse['sections'] as List? ?? const [],
+      );
+      _newReleases.assignAll(_featuredAlbums(
+        sectionsFromBrowse.expand(
+            (section) => (section['contents'] as List).whereType<Album>()),
+      ));
+    } catch (error) {
+      printINFO('New Releases unavailable: $error');
+    }
+  }
+
+  bool _isNewReleases(Object? title) {
+    final label = title?.toString().trim().toLowerCase() ?? '';
+    return label.contains('new release') || label.contains('new albums');
+  }
+
+  List<Album> _featuredAlbums(Iterable<Album> albums) {
+    final seen = <String>{};
+    return albums
+        .where((album) => album.browseId.isNotEmpty && seen.add(album.browseId))
+        .take(6)
+        .toList();
   }
 
   Future<void> loadContent() async {
@@ -176,7 +244,9 @@ class HomeScreenController extends GetxController {
         if (index == -1) {
           index = homeContentListMap.indexWhere((element) {
             final items = element['contents'];
-            return items is List && items.isNotEmpty && items.first is MediaItem;
+            return items is List &&
+                items.isNotEmpty &&
+                items.first is MediaItem;
           });
         }
         if (index != -1) {

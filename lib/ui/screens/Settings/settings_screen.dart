@@ -1,18 +1,18 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:zuno/services/session_guard.dart';
 import 'package:get/get.dart';
-import 'package:hive/hive.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:zuno/utils/lang_mapping.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../utils/brand.dart';
 import '../../widgets/common_dialog_widget.dart';
 import '../../widgets/cust_switch.dart';
 import '../../widgets/export_file_dialog.dart';
 import '../../widgets/backup_dialog.dart';
 import '../../widgets/restore_dialog.dart';
-import '../Home/home_screen_controller.dart';
 import '../Library/library_controller.dart';
 import '../../widgets/snackbar.dart';
 import 'package:zuno/ui/widgets/link_piped.dart';
@@ -21,275 +21,223 @@ import 'package:zuno/ui/player/player_controller.dart';
 import 'package:zuno/ui/utils/theme_controller.dart';
 import 'settings_screen_controller.dart';
 
+const _repository =
+    'https://github.com/rajanprajapati1/Zuno----Fork-of-Harmony-for-Better-UI';
+
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.isBottomNavActive = false});
-  final bool isBottomNavActive;
+  const SettingsScreen({super.key, this.isMovies = false});
 
-  @override
-  Widget build(BuildContext context) {
-    final settingsController = Get.find<SettingsScreenController>();
-    final isDesktop = GetPlatform.isDesktop;
-    final topPad = isBottomNavActive
-        ? MediaQuery.of(context).padding.top + 8
-        : (isDesktop ? 28.0 : MediaQuery.of(context).padding.top + 12);
+  final bool isMovies;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(20, topPad, 20, 160),
-        children: [
-          // Top bar: soft circular back button + centered "Settings"
-          SizedBox(
-            height: 44,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(100),
-                    onTap: () {
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      } else if (Get.isRegistered<HomeScreenController>()) {
-                        final home = Get.find<HomeScreenController>();
-                        if (isBottomNavActive) {
-                          home.onBottonBarTabSelected(0);
-                        } else {
-                          home.onSideBarTabSelected(0);
-                        }
-                      }
-                    },
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.chevron_left_rounded,
-                        size: 22,
-                      ),
-                    ),
-                  ),
-                ),
-                Text(
-                  "settings".tr,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Upper minimal category rows
-          Obx(() {
-            final quality = settingsController.streamingQuality.value ==
-                    AudioQuality.High
-                ? "high".tr
-                : "low".tr;
-            return _MinimalSettingRow(
-              icon: Icons.headphones_outlined,
-              title: "music&Playback".tr,
-              inlineValue: quality,
-              onTap: () => _openCategorySheet(
-                context,
-                "music&Playback".tr,
-                _buildPlaybackItems(context, settingsController, isDesktop),
-              ),
-            );
-          }),
-          Obx(() {
-            final code = settingsController.discoverContentType.value;
-            final label = code == "QP"
-                ? "quickpicks".tr
-                : code == "TMV"
-                    ? "topmusicvideos".tr
-                    : code == "TR"
-                        ? "trending".tr
-                        : "basedOnLast".tr;
-            return _MinimalSettingRow(
-              icon: Icons.article_outlined,
-              title: "content".tr,
-              inlineValue: label,
-              onTap: () => _openCategorySheet(
-                context,
-                "content".tr,
-                _buildContentItems(context, settingsController),
-              ),
-            );
-          }),
-          Obx(() {
-            final fmt = settingsController.downloadingFormat.value == "m4a"
-                ? "M4A"
-                : "Opus";
-            return _MinimalSettingRow(
-              icon: Icons.download_outlined,
-              title: "download".tr,
-              inlineValue: fmt,
-              onTap: () => _openCategorySheet(
-                context,
-                "download".tr,
-                _buildDownloadItems(context, settingsController, isDesktop),
-              ),
-            );
-          }),
-          Obx(() {
-            final t = settingsController.themeModetype.value;
-            final modeLabel = t == ThemeType.dark
-                ? "dark".tr
-                : t == ThemeType.light
-                    ? "light".tr
-                    : t == ThemeType.dynamic
-                        ? "dynamic".tr
-                        : "systemDefault".tr;
-            return _MinimalSettingRow(
-              icon: Icons.dark_mode_outlined,
-              title: "Appearance",
-              inlineValue: modeLabel,
-              onTap: () => _openCategorySheet(
-                context,
-                "Appearance",
-                _buildAppearanceItems(context, settingsController),
-              ),
-            );
-          }),
-          _MinimalSettingRow(
-            icon: Icons.cloud_sync_outlined,
-            title: "${"backup".tr} & ${"restore".tr}",
-            onTap: () => _openCategorySheet(
-              context,
-              "${"backup".tr} & ${"restore".tr}",
-              _buildBackupItems(context, settingsController),
-            ),
-          ),
-          _MinimalSettingRow(
-            icon: Icons.movie_outlined,
-            title: "Switch to Movies & TV",
-            inlineValue: "Films & TV",
-            onTap: () {
-              Hive.box('AppPrefs').put('appMode', 'movies');
-              Get.offAllNamed('/');
-            },
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Divider(
-              height: 1,
-              thickness: 0.6,
-              color: Colors.white.withValues(alpha: 0.10),
-            ),
-          ),
-
-          // Lower clean text-only rows
-          Obx(() => settingsController.isNewVersionAvailable.value
-              ? _MinimalTextRow(
-                  title: "newVersionAvailable".tr,
-                  color: kAccent,
-                  onTap: () => launchUrl(
-                    Uri.parse(
-                      'https://github.com/rajanprajapati1/Zuno----Fork-of-Harmony-for-Better-UI/releases/latest',
-                    ),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                )
-              : const SizedBox.shrink()),
-          _MinimalTextRow(
-            title: "github".tr,
-            onTap: () => launchUrl(
-              Uri.parse(
-                  'https://github.com/rajanprajapati1/Zuno----Fork-of-Harmony-for-Better-UI'),
-              mode: LaunchMode.externalApplication,
-            ),
-          ),
-          _MinimalTextRow(
-            title: "Share this app",
-            onTap: () => Share.share(
-              'Check out Zuno: https://github.com/rajanprajapati1/Zuno----Fork-of-Harmony-for-Better-UI',
-            ),
-          ),
-          _MinimalTextRow(
-            title: "Log out",
-            onTap: SessionGuard.confirmLogout,
-          ),
-
-          const SizedBox(height: 18),
-          Text(
-            "Version ${settingsController.currentVersion}",
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.white.withValues(alpha: 0.45),
-            ),
-          ),
-        ],
+  static void open(BuildContext context, {bool isMovies = false}) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/settings'),
+        builder: (_) => SettingsScreen(isMovies: isMovies),
       ),
     );
   }
 
-  void _openCategorySheet(
-    BuildContext context,
-    String title,
-    List<Widget> children,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => DraggableScrollableSheet(
-        initialChildSize: 0.72,
-        minChildSize: 0.4,
-        maxChildSize: 0.92,
-        builder: (_, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: kSheetSurface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+  @override
+  Widget build(BuildContext context) {
+    final controller = Get.find<SettingsScreenController>();
+    final prefs = controller.setBox;
+    final user =
+        Firebase.apps.isEmpty ? null : FirebaseAuth.instance.currentUser;
+    final name = user?.displayName?.trim();
+    final accountName = name != null && name.isNotEmpty ? name : 'Zuno account';
+    final accountDetail = user?.email ??
+        (prefs.get('isDemoSession') == true ? 'Demo session' : null);
+
+    return _SettingsPage(
+      title: 'settings'.tr,
+      buildItems: (context) {
+        void openAccount() => _openPage(
+            context,
+            'Account',
+            (_) => [
+                  ListTile(
+                    leading: const Icon(Icons.person_outline_rounded),
+                    title: Text(accountName),
+                    subtitle:
+                        accountDetail == null ? null : Text(accountDetail),
+                  ),
+                ]);
+
+        void selectMode({required bool movies}) {
+          if (isMovies == movies) {
+            Navigator.of(context).pop();
+            return;
+          }
+          prefs.put('appMode', movies ? 'movies' : 'music');
+          Get.offAllNamed('/');
+        }
+
+        final backupTitle = "${'backup'.tr} & ${'restore'.tr}";
+        return [
+          const SizedBox(height: 12),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 350),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _SettingsShortcut(
+                      label: 'Profile',
+                      onPressed: openAccount,
                     ),
                   ),
-                ),
+                  Expanded(
+                    child: _SettingsShortcut(
+                      label: 'Music',
+                      image: 'assets/onboarding/music.jpg',
+                      selected: !isMovies,
+                      onPressed: () => selectMode(movies: false),
+                    ),
+                  ),
+                  Expanded(
+                    child: _SettingsShortcut(
+                      label: 'Movies & TV',
+                      image: 'assets/onboarding/movies.jpg',
+                      selected: isMovies,
+                      onPressed: () => selectMode(movies: true),
+                    ),
+                  ),
+                ],
               ),
-              Divider(
-                height: 1,
-                thickness: 0.6,
-                color: Colors.white.withValues(alpha: 0.08),
-              ),
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 32),
-                  children: children,
-                ),
-              ),
-            ],
+            ),
           ),
+          const SizedBox(height: 26),
+          Center(
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF303234),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+              onPressed: openAccount,
+              child: const Text('Manage Account'),
+            ),
+          ),
+          const SizedBox(height: 36),
+          Obx(() => _SettingsGroup(
+                children: [
+                  _SettingsRow(
+                    title: 'App Settings',
+                    onTap: () => _openPage(
+                      context,
+                      'App Settings',
+                      (context) => _buildAppSettingsItems(context, controller),
+                    ),
+                  ),
+                  _SettingsRow(title: 'Account', onTap: openAccount),
+                  _SettingsRow(
+                    title: backupTitle,
+                    onTap: () => _openPage(
+                      context,
+                      backupTitle,
+                      (context) => _buildBackupItems(context, controller),
+                    ),
+                  ),
+                  _SettingsRow(
+                    title: 'Open-source licenses',
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'Zuno',
+                    ),
+                  ),
+                  if (controller.isNewVersionAvailable.value)
+                    _SettingsRow(
+                      title: 'newVersionAvailable'.tr,
+                      trailing: Icons.open_in_new_rounded,
+                      onTap: () => _openLink('$_repository/releases/latest'),
+                    ),
+                  _SettingsRow(
+                    title: 'Help',
+                    trailing: Icons.open_in_new_rounded,
+                    onTap: () => _openLink(_repository),
+                  ),
+                  _SettingsRow(
+                    title: 'Sign Out',
+                    trailing: null,
+                    onTap: SessionGuard.confirmLogout,
+                  ),
+                ],
+              )),
+          const SizedBox(height: 16),
+          Text(
+            'Version ${controller.currentVersion}',
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+        ];
+      },
+    );
+  }
+
+  List<Widget> _buildAppSettingsItems(
+      BuildContext context, SettingsScreenController controller) {
+    final isDesktop = GetPlatform.isDesktop;
+    return [
+      _SettingsRow(
+        title: 'music&Playback'.tr,
+        onTap: () => _openPage(
+          context,
+          'music&Playback'.tr,
+          (context) => _buildPlaybackItems(context, controller, isDesktop),
+        ),
+      ),
+      _SettingsRow(
+        title: 'content'.tr,
+        onTap: () => _openPage(
+          context,
+          'content'.tr,
+          (context) => _buildContentItems(context, controller),
+        ),
+      ),
+      _SettingsRow(
+        title: 'download'.tr,
+        onTap: () => _openPage(
+          context,
+          'download'.tr,
+          (context) => _buildDownloadItems(context, controller, isDesktop),
+        ),
+      ),
+      _SettingsRow(
+        title: 'Appearance',
+        onTap: () => _openPage(
+          context,
+          'Appearance',
+          (context) => _buildAppearanceItems(context, controller),
+        ),
+      ),
+      _SettingsRow(
+        title: 'Share this app',
+        trailing: Icons.ios_share_rounded,
+        onTap: () => Share.share('Check out Zuno: $_repository'),
+      ),
+    ];
+  }
+
+  void _openLink(String url) {
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
+  void _openPage(
+    BuildContext context,
+    String title,
+    List<Widget> Function(BuildContext) buildItems,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _SettingsPage(
+          title: title,
+          buildItems: (context) => [
+            _SettingsGroup(children: buildItems(context)),
+          ],
         ),
       ),
     );
@@ -305,8 +253,7 @@ class SettingsScreen extends StatelessWidget {
                   ? "dynamic".tr
                   : settingsController.themeModetype.value == ThemeType.system
                       ? "systemDefault".tr
-                      : settingsController.themeModetype.value ==
-                              ThemeType.dark
+                      : settingsController.themeModetype.value == ThemeType.dark
                           ? "dark".tr
                           : "light".tr,
             )),
@@ -459,7 +406,8 @@ class SettingsScreen extends StatelessWidget {
               value: settingsController.streamingQuality.value,
               underline: const SizedBox.shrink(),
               items: [
-                DropdownMenuItem(value: AudioQuality.Low, child: Text("low".tr)),
+                DropdownMenuItem(
+                    value: AudioQuality.Low, child: Text("low".tr)),
                 DropdownMenuItem(
                     value: AudioQuality.High, child: Text("high".tr)),
               ],
@@ -594,7 +542,8 @@ class SettingsScreen extends StatelessWidget {
       if (!isDesktop)
         ListTile(
           title: Text("exportedFileLocation".tr),
-          subtitle: Obx(() => Text(settingsController.exportLocationPath.value)),
+          subtitle:
+              Obx(() => Text(settingsController.exportLocationPath.value)),
           onTap: settingsController.setExportedLocation,
         ),
     ];
@@ -632,65 +581,125 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _MinimalSettingRow extends StatelessWidget {
-  const _MinimalSettingRow({
-    required this.icon,
-    required this.title,
-    this.inlineValue,
-    required this.onTap,
-  });
+class _SettingsPage extends StatelessWidget {
+  const _SettingsPage({required this.title, required this.buildItems});
 
-  final IconData icon;
   final String title;
-  final String? inlineValue;
-  final VoidCallback onTap;
+  final List<Widget> Function(BuildContext) buildItems;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 22,
-              color: Colors.white.withValues(alpha: 0.85),
+    final theme = ThemeData(
+      colorScheme: const ColorScheme.dark(
+        primary: Colors.white,
+        onPrimary: Color(0xFF101315),
+        surface: Color(0xFF1A1D1F),
+      ),
+      scaffoldBackgroundColor: Colors.transparent,
+    );
+    return Theme(
+      data: theme,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF252527), Color(0xFF101416), Colors.black],
+              stops: [0, 0.3, 0.78],
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: title,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (inlineValue != null && inlineValue!.isNotEmpty)
-                      TextSpan(
-                        text: '  ·  $inlineValue',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w400,
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
-                      ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+          ),
+          child: Scaffold(
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              systemOverlayStyle: SystemUiOverlayStyle.light,
+              leading: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.chevron_left_rounded, size: 26),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              centerTitle: true,
+              title: Text(
+                title,
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 22,
-              color: Colors.white.withValues(alpha: 0.55),
+            body: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 580),
+                  child: Builder(
+                    builder: (context) => ListView(
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+                      children: buildItems(context),
+                    ),
+                  ),
+                ),
+              ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsShortcut extends StatelessWidget {
+  const _SettingsShortcut({
+    required this.label,
+    required this.onPressed,
+    this.image,
+    this.selected = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final String? image;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = image;
+    return Semantics(
+      selected: asset == null ? null : selected,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          foregroundColor: Colors.white,
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color:
+                      selected ? const Color(0xFFE9D6BA) : Colors.transparent,
+                  width: 1.5,
+                ),
+              ),
+              child: CircleAvatar(
+                radius: 35,
+                backgroundColor: const Color(0xFF33434A),
+                foregroundImage: asset == null ? null : AssetImage(asset),
+                foregroundColor: Colors.white,
+                child: asset == null
+                    ? const Icon(Icons.person_outline_rounded, size: 34)
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(label, textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -698,33 +707,50 @@ class _MinimalSettingRow extends StatelessWidget {
   }
 }
 
-class _MinimalTextRow extends StatelessWidget {
-  const _MinimalTextRow({
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0x701F2224),
+      borderRadius: BorderRadius.circular(5),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: ListTile.divideTiles(
+          tiles: children,
+          color: const Color(0x57FFFFFF),
+        ).toList(),
+      ),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
     required this.title,
     required this.onTap,
-    this.color,
+    this.trailing = Icons.chevron_right_rounded,
   });
 
   final String title;
   final VoidCallback onTap;
-  final Color? color;
+  final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w500,
-            color: color ?? Colors.white.withValues(alpha: 0.9),
-          ),
-        ),
+    return ListTile(
+      minTileHeight: 62,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
+      trailing: trailing == null ? null : Icon(trailing, size: 20),
+      onTap: onTap,
     );
   }
 }

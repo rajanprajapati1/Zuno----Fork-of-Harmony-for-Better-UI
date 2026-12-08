@@ -4,10 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/services/tmdb_service.dart';
 import 'package:zuno/ui/screens/Movies/movie_detail_screen.dart';
-import 'package:zuno/ui/utils/brand.dart';
-import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/widgets/movie_card.dart';
-import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
+import 'package:zuno/ui/widgets/movie_genre_tiles.dart';
+import 'package:zuno/ui/widgets/movie_theme.dart';
 
 class MovieGenreScreen extends StatefulWidget {
   const MovieGenreScreen({super.key});
@@ -65,7 +64,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E0B0B),
+      backgroundColor: movieBackground,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,68 +74,24 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
               child: Text(
                 'Browse by Genre',
-                style: headerFont(size: 34, color: Colors.white),
+                style: movieTitle(size: 34, color: Colors.white),
               ),
             ),
 
-            // Genre chips
             if (_isLoadingGenres)
               const Padding(
                 padding: EdgeInsets.all(20),
                 child: Center(
-                  child: CircularProgressIndicator(color: kAccent),
+                  child: CircularProgressIndicator(color: movieAccent),
                 ),
               )
             else
-              SizedBox(
-                height: 46,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: _genres.length,
-                  itemBuilder: (context, index) {
-                    final genre = _genres[index];
-                    final isSelected = _selectedGenre?.id == genre.id;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 2),
-                      child: TVFocusWrapper(
-                        onTap: () => _selectGenre(genre),
-                        borderRadius: BorderRadius.circular(100),
-                        child: PressScale(
-                          child: AnimatedContainer(
-                            duration: Motion.fast,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isSelected ? kAccent : kSheetSurface,
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(
-                                color: isSelected
-                                    ? kAccent
-                                    : Colors.white.withValues(alpha: 0.1),
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                genre.name,
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : Colors.white.withValues(alpha: 0.7),
-                                  fontWeight: isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+              MovieGenreTiles(
+                genres: _genres,
+                selectedId: _selectedGenre?.id,
+                onSelected: (genre) {
+                  if (genre != null) _selectGenre(genre);
+                },
               ),
             const SizedBox(height: 12),
 
@@ -150,7 +105,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                           Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: kSheetSurface,
+                              color: movieSurface,
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: Colors.white.withValues(alpha: 0.08),
@@ -158,7 +113,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                             ),
                             child: Icon(
                               Icons.category_rounded,
-                              color: kAccent.withValues(alpha: 0.8),
+                              color: movieAccent.withValues(alpha: 0.8),
                               size: 44,
                             ),
                           ),
@@ -176,7 +131,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                     )
                   : _isLoadingMovies
                       ? const Center(
-                          child: CircularProgressIndicator(color: kAccent),
+                          child: CircularProgressIndicator(color: movieAccent),
                         )
                       : _movies.isEmpty
                           ? Center(
@@ -189,8 +144,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                               ),
                             )
                           : GridView.builder(
-                              padding:
-                                  const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
                               gridDelegate:
                                   const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 160,

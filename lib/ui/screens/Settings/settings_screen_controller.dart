@@ -179,13 +179,10 @@ class SettingsScreenController extends GetxController {
   void enableBottomNavBar(bool val) {
     final homeScrCon = Get.find<HomeScreenController>();
     final playerCon = Get.find<PlayerController>();
-    if (val) {
-      homeScrCon.onSideBarTabSelected(4);
-      isBottomNavBarEnabled.value = true;
-    } else {
-      isBottomNavBarEnabled.value = false;
-      homeScrCon.onSideBarTabSelected(5);
+    if (val && homeScrCon.tabIndex.value >= 4) {
+      homeScrCon.onBottonBarTabSelected(0);
     }
+    isBottomNavBarEnabled.value = val;
     if (!Get.find<PlayerController>().initFlagForPlayer) {
       playerCon.playerPanelMinHeight.value =
           val ? 64.0 : 64.0 + Get.mediaQuery.viewPadding.bottom;

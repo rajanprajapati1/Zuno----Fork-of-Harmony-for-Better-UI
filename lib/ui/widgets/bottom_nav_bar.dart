@@ -6,7 +6,7 @@ import 'package:get/get.dart';
 import 'package:zuno/ui/screens/Home/home_screen_controller.dart';
 
 /// Glass bottom bar: blurred translucent background with icon-only tabs
-/// (Home, Search, Library, Favourites, Settings).
+/// (Home, Search, Library, Favourites).
 class BottomNavBar extends StatelessWidget {
   const BottomNavBar({super.key});
 
@@ -15,7 +15,6 @@ class BottomNavBar extends StatelessWidget {
     'assets/icons/nav_search.svg',
     'assets/icons/nav_library.svg',
     'assets/icons/nav_favourites.svg',
-    'assets/icons/nav_settings.svg',
   ];
 
   @override
@@ -35,12 +34,12 @@ class BottomNavBar extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.white.withOpacity(0.10),
-                Colors.white.withOpacity(0.16),
+                Colors.white.withValues(alpha: 0.10),
+                Colors.white.withValues(alpha: 0.16),
               ],
             ),
             border: Border(
-              top: BorderSide(color: Colors.white.withOpacity(0.12)),
+              top: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
             ),
           ),
           child: Obx(() {
@@ -92,8 +91,8 @@ class _NavItem extends StatelessWidget {
             // soft glow behind the selected icon
             gradient: selected
                 ? RadialGradient(colors: [
-                    Colors.white.withOpacity(0.22),
-                    Colors.white.withOpacity(0.0),
+                    Colors.white.withValues(alpha: 0.22),
+                    Colors.white.withValues(alpha: 0.0),
                   ])
                 : null,
           ),
@@ -106,7 +105,9 @@ class _NavItem extends StatelessWidget {
                 width: 26,
                 height: 26,
                 colorFilter: ColorFilter.mode(
-                  selected ? Colors.white : Colors.white.withOpacity(0.45),
+                  selected
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.45),
                   BlendMode.srcIn,
                 ),
               ),

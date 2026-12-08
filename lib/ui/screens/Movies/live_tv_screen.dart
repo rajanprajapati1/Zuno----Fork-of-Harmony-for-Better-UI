@@ -5,12 +5,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:zuno/models/tv_show.dart';
 import 'package:zuno/services/iptv_service.dart';
 import 'package:zuno/ui/screens/Movies/video_player_screen.dart';
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:zuno/ui/widgets/motion.dart';
+import 'package:zuno/ui/widgets/movie_theme.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 
 class LiveTvScreen extends StatefulWidget {
-  const LiveTvScreen({super.key});
+  const LiveTvScreen({super.key, this.sportsOnly = false});
+
+  final bool sportsOnly;
 
   @override
   State<LiveTvScreen> createState() => _LiveTvScreenState();
@@ -39,12 +41,20 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
 
   Future<void> _loadChannels() async {
     try {
-      final channels = await _iptvService.getIndianChannels();
-      final categories = await _iptvService.getCategories();
+      final catalog = await _iptvService.getIndianChannels();
+      final channels = widget.sportsOnly
+          ? catalog
+              .where((channel) => channel.categories.any(
+                    (category) => category.toLowerCase() == 'sports',
+                  ))
+              .toList()
+          : catalog;
+      final categories =
+          widget.sportsOnly ? <String>[] : await _iptvService.getCategories();
       if (!mounted) return;
       setState(() {
         _channels = channels;
-        _filteredChannels = channels;
+        _filteredChannels = _matchingChannels(_searchController.text);
         _categories = categories;
         _isLoading = false;
       });
@@ -54,26 +64,23 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     }
   }
 
+  List<TvChannel> _matchingChannels(String query) {
+    final search = query.trim().toLowerCase();
+    return _channels.where((channel) {
+      return channel.name.toLowerCase().contains(search) &&
+          (_selectedCategory == null ||
+              channel.categories.contains(_selectedCategory));
+    }).toList();
+  }
+
   void _filterChannels(String query) {
-    setState(() {
-      if (query.isEmpty && _selectedCategory == null) {
-        _filteredChannels = _channels;
-      } else {
-        _filteredChannels = _channels.where((c) {
-          final matchesSearch = query.isEmpty ||
-              c.name.toLowerCase().contains(query.toLowerCase());
-          final matchesCategory = _selectedCategory == null ||
-              c.categories.contains(_selectedCategory);
-          return matchesSearch && matchesCategory;
-        }).toList();
-      }
-    });
+    setState(() => _filteredChannels = _matchingChannels(query));
   }
 
   void _selectCategory(String? category) {
     setState(() {
       _selectedCategory = category;
-      _filterChannels(_searchController.text);
+      _filteredChannels = _matchingChannels(_searchController.text);
     });
   }
 
@@ -82,7 +89,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(
-        child: CircularProgressIndicator(color: kAccent),
+        child: CircularProgressIndicator(color: movieAccent),
       ),
     );
 
@@ -101,7 +108,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No stream available for ${channel.name}'),
-          backgroundColor: kAccentDeep,
+          backgroundColor: movieAccentDeep,
         ),
       );
     }
@@ -110,54 +117,18 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E0B0B),
+      backgroundColor: movieBackground,
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Title & Count
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Live TV',
-                    style: headerFont(size: 36, color: Colors.white),
-                  ),
-                  const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: kSheetSurface,
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                      child: Text(
-                        '${_filteredChannels.length} channels',
-                        style: GoogleFonts.plusJakartaSans(
-                          color: Colors.white.withValues(alpha: 0.6),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             // Search bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Container(
                 decoration: BoxDecoration(
-                  color: kSheetSurface,
+                  color: movieSurface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: Colors.white.withValues(alpha: 0.08),
@@ -166,13 +137,15 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 child: TextField(
                   controller: _searchController,
                   onChanged: _filterChannels,
-                  cursorColor: kAccent,
+                  cursorColor: movieAccent,
                   style: GoogleFonts.plusJakartaSans(
                     color: Colors.white,
                     fontSize: 15,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Search channels...',
+                    hintText: widget.sportsOnly
+                        ? 'Search sports channels…'
+                        : 'Search channels…',
                     hintStyle: GoogleFonts.plusJakartaSans(
                       color: Colors.white.withValues(alpha: 0.4),
                     ),
@@ -208,18 +181,27 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
+            if (!_isLoading && _filteredChannels.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: Text(
+                  '${_filteredChannels.length} channels',
+                  style: const TextStyle(color: movieMuted, fontSize: 13),
+                ),
+              ),
 
             // Channel grid
             Expanded(
               child: _isLoading
                   ? const Center(
-                      child: CircularProgressIndicator(color: kAccent),
+                      child: CircularProgressIndicator(color: movieAccent),
                     )
                   : _filteredChannels.isEmpty
                       ? Center(
                           child: Text(
-                            'No channels found',
+                            widget.sportsOnly
+                                ? 'No sports channels found'
+                                : 'No channels found',
                             style: GoogleFonts.plusJakartaSans(
                               color: Colors.white.withValues(alpha: 0.5),
                               fontSize: 15,
@@ -227,7 +209,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                           ),
                         )
                       : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                          padding: EdgeInsets.fromLTRB(
+                              16, 8, 16, movieScrollClearance(context)),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 160,
@@ -246,8 +229,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     );
   }
 
-  Widget _buildCategoryChip(
-      String label, bool isSelected, VoidCallback onTap) {
+  Widget _buildCategoryChip(String label, bool isSelected, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: TVFocusWrapper(
@@ -258,11 +240,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             duration: Motion.fast,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
-              color: isSelected ? kAccent : kSheetSurface,
+              color: isSelected ? movieAccent : movieSurface,
               borderRadius: BorderRadius.circular(100),
               border: Border.all(
                 color: isSelected
-                    ? kAccent
+                    ? movieAccent
                     : Colors.white.withValues(alpha: 0.1),
               ),
             ),
@@ -271,7 +253,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 label,
                 style: GoogleFonts.plusJakartaSans(
                   color: isSelected
-                      ? Colors.white
+                      ? movieInk
                       : Colors.white.withValues(alpha: 0.65),
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -292,7 +274,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       child: PressScale(
         child: Container(
           decoration: BoxDecoration(
-            color: kSheetSurface,
+            color: movieSurface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.08),
