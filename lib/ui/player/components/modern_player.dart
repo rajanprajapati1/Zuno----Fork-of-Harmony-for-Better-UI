@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
@@ -490,97 +491,218 @@ class _LyricsCard extends StatelessWidget {
   }
 }
 
-/// Full-height lyrics sheet on the light-blue background, with a
-/// synced / plain switch and a close button.
+/// Full-height YouTube Music-style live lyrics sheet with blurred album
+/// backdrop, mini track header, live synced lyrics, and floating Share pill.
 void openLyricsSheet(BuildContext context, PlayerController pc) {
-  // showLyrics() toggles the flag and fetches lyrics when turning on
   if (pc.showLyricsflag.isFalse) pc.showLyrics();
   showModalBottomSheet(
     context: pc.homeScaffoldkey.currentState!.context,
     isScrollControlled: true,
-    backgroundColor: _lyricsBlue,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-    builder: (ctx) => SizedBox(
-      height: MediaQuery.of(ctx).size.height * 0.92,
-      child: Column(
-        children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-                color: Colors.white54, borderRadius: BorderRadius.circular(2)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Obx(() => Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(pc.currentSong.value?.title ?? "",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800)),
-                          Text(pc.currentSong.value?.artist ?? "",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.white.withOpacity(0.75),
-                                  fontSize: 14)),
-                        ],
-                      )),
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      final song = pc.currentSong.value;
+      final artUrl = song?.artUri?.toString();
+      return ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.92,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Blurred album-art ambient background
+              Container(color: const Color(0xFF141115)),
+              if (artUrl != null && artUrl.isNotEmpty)
+                ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+                  child: CachedNetworkImage(
+                    imageUrl: artUrl,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  ),
                 ),
-                IconButton(
-                  tooltip: "Close",
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  onPressed: () => Navigator.of(ctx).pop(),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0xFF1A1216).withValues(alpha: 0.78),
+                      const Color(0xFF0E0E11).withValues(alpha: 0.88),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-          // synced / plain switch
-          Obx(() => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
+              ),
+
+              SafeArea(
+                top: false,
+                child: Column(
                   children: [
-                    for (final (i, label) in [(0, 'synced'.tr), (1, 'plain'.tr)])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8, top: 6),
-                        child: ChoiceChip(
-                          label: Text(label),
-                          selected: pc.lyricsMode.value == i,
-                          showCheckmark: false,
-                          onSelected: (_) => pc.changeLyricsMode(i),
-                          color: WidgetStateProperty.resolveWith((states) =>
-                              states.contains(WidgetState.selected)
-                                  ? Colors.white
-                                  : Colors.white.withOpacity(0.18)),
-                          side: BorderSide.none,
-                          labelStyle: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: pc.lyricsMode.value == i
-                                  ? Colors.black
-                                  : Colors.white),
+                    // Compact YouTube Music mini-header (artwork + title/artist + play/pause)
+                    Obx(() {
+                      final cur = pc.currentSong.value;
+                      final playing =
+                          pc.buttonState.value == PlayButtonState.playing;
+                      return Container(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+                        color: Colors.black.withValues(alpha: 0.25),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: cur?.artUri != null
+                                  ? CachedNetworkImage(
+                                      imageUrl: cur!.artUri.toString(),
+                                      width: 42,
+                                      height: 42,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Container(
+                                      width: 42,
+                                      height: 42,
+                                      color: Colors.white12,
+                                      child: const Icon(
+                                        Icons.music_note_rounded,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    cur?.title ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    cur?.artist ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.7),
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: pc.playPause,
+                              icon: Icon(
+                                playing
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 30,
+                              ),
+                            ),
+                          ],
                         ),
+                      );
+                    }),
+
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white38,
+                        borderRadius: BorderRadius.circular(2),
                       ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 8, 4),
+                      child: Row(
+                        children: [
+                          const Text(
+                            'Lyrics',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            tooltip: 'Close',
+                            icon: const Icon(Icons.close_rounded,
+                                color: Colors.white),
+                            onPressed: () => Navigator.of(ctx).pop(),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const Expanded(
+                      child: LyricsWidget(
+                        padding: EdgeInsets.fromLTRB(22, 16, 22, 96),
+                      ),
+                    ),
                   ],
                 ),
-              )),
-          const Expanded(
-            child: LyricsWidget(
-                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 40)),
+              ),
+
+              // Floating white Share pill button at bottom center
+              Positioned(
+                bottom: MediaQuery.of(ctx).padding.bottom + 18,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Material(
+                    color: Colors.white,
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(100),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(100),
+                      onTap: () {
+                        final cur = pc.currentSong.value;
+                        final raw = pc.lyrics['plainLyrics']?.toString();
+                        final snippet = (raw != null && raw != 'NA')
+                            ? raw.split('\n').take(4).join('\n')
+                            : '';
+                        Share.share(
+                          '${cur?.title ?? ''} — ${cur?.artist ?? ''}\n\n$snippet',
+                        );
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 22, vertical: 11),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.auto_awesome,
+                                size: 17, color: Colors.black),
+                            SizedBox(width: 8),
+                            Text(
+                              'Share',
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
+        ),
+      );
+    },
   ).whenComplete(() {
-    // hide the lyrics overlay used by other player layouts
     pc.showLyricsflag.value = false;
   });
 }

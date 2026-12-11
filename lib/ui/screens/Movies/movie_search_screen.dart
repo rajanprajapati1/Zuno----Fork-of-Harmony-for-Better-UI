@@ -92,7 +92,14 @@ class _MovieSearchScreenState extends State<MovieSearchScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+              child: Text(
+                'Search',
+                style: movieTitle(size: 26, color: Colors.white),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
               child: TextField(
                 controller: _searchController,
                 onChanged: _onSearchChanged,

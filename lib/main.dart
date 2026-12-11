@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/services/session_guard.dart';
@@ -27,6 +28,7 @@ import 'utils/update_check_flag_file.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _loadBundledRootCerts();
   await _initFirebase();
   await initHive();
   _setAppInitPrefs();
@@ -108,6 +110,17 @@ Future<void> startApplicationServices() async {
 /// Firebase Auth backs the login screen. Android reads google-services.json
 /// and iOS GoogleService-Info.plist; other platforms have no config, so the
 /// app still starts (only the demo login works there).
+Future<void> _loadBundledRootCerts() async {
+  if (!Platform.isAndroid) return;
+  try {
+    final data = await rootBundle.load('assets/certs/roots.pem');
+    SecurityContext.defaultContext
+        .setTrustedCertificatesBytes(data.buffer.asUint8List());
+  } catch (e) {
+    printERROR('Root CA bundle load failed: $e');
+  }
+}
+
 Future<void> _initFirebase() async {
   if (!GetPlatform.isAndroid && !GetPlatform.isIOS) return;
   try {

@@ -34,6 +34,6 @@ TextStyle movieSectionTitle({double size = 22, Color? color}) => TextStyle(
       color: color ?? Colors.white,
     );
 
-/// Clears the floating navigation when drawing behind it on compact screens.
+/// Clears the docked 50dp glass navigation bar when drawing behind it.
 double movieScrollClearance(BuildContext context) =>
-    16 + MediaQuery.paddingOf(context).bottom;
+    68 + MediaQuery.paddingOf(context).bottom;

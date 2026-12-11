@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 
 import 'home.dart';
 import 'screens/Auth/login_screen.dart';
+import 'screens/Books/books_home.dart';
 import 'screens/Movies/movie_home.dart';
 
 /// Entry route ('/'). Picks the first screen from the saved session:
@@ -21,7 +22,8 @@ class AppGate extends StatelessWidget {
     if (prefs.get('isLoggedIn') != true) return const LoginScreen();
     return switch (prefs.get('appMode')) {
       'movies' => const MovieHome(),
-      // no mode picked yet: open Music (Movies is one tap away in Settings)
+      'books' => const BooksHome(),
+      // no mode picked yet: open Music (Movies/Books one tap away)
       _ => const Home(),
     };
   }
