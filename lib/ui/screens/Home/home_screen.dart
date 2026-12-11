@@ -7,8 +7,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:zuno/models/media_Item_builder.dart';
 import 'package:zuno/ui/widgets/image_widget.dart';
 import 'package:zuno/ui/widgets/now_playing_overlay.dart';
-import 'package:zuno/ui/widgets/made_by_refresh.dart';
 import 'package:zuno/ui/widgets/motion.dart';
+import 'package:zuno/ui/widgets/zuno_app_drawer.dart';
 import 'package:zuno/ui/widgets/music_release_carousel.dart';
 
 import '../Search/components/desktop_search_bar.dart';
@@ -26,13 +26,18 @@ import '../../widgets/content_list_widget.dart';
 import '../../widgets/quickpickswidget.dart';
 import '../../widgets/shimmer_widgets/home_shimmer.dart';
 import 'home_screen_controller.dart';
-import '../Settings/settings_screen.dart';
 import '../Playlist/favourites_screen.dart';
 import '../Library/library_controller.dart';
 import 'package:zuno/models/quick_picks.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final PlayerController playerController = Get.find<PlayerController>();
@@ -41,7 +46,16 @@ class HomeScreen extends StatelessWidget {
     final SettingsScreenController settingsScreenController =
         Get.find<SettingsScreenController>();
 
-    return Scaffold(
+    return ZunoSyncDrawerHost(
+        drawer: ZunoAppDrawer(
+          currentMode: 'music',
+          onExplore: () => Get.toNamed(
+            ScreenNavigationSetup.exploreScreen,
+            id: ScreenNavigationSetup.id,
+            arguments: 0,
+          ),
+        ),
+        child: Scaffold(
         floatingActionButton: Obx(
           () => ((homeScreenController.tabIndex.value == 0 &&
                           !GetPlatform.isDesktop) ||
@@ -124,24 +138,14 @@ class HomeScreen extends StatelessWidget {
             return body;
           }
           final scrollBehavior = ScrollConfiguration.of(context);
-          return MadeByRefresh(
-            isMovies: false,
-            onSwitch: _switchToMovies,
-            onSettings: () => SettingsScreen.open(context),
-            child: ScrollConfiguration(
-              behavior: scrollBehavior.copyWith(dragDevices: {
-                ...scrollBehavior.dragDevices,
-                PointerDeviceKind.mouse,
-              }),
-              child: body,
-            ),
+          return ScrollConfiguration(
+            behavior: scrollBehavior.copyWith(dragDevices: {
+              ...scrollBehavior.dragDevices,
+              PointerDeviceKind.mouse,
+            }),
+            child: body,
           );
-        }));
-  }
-
-  void _switchToMovies() {
-    Hive.box('AppPrefs').put('appMode', 'movies');
-    Get.offAllNamed('/');
+        })));
   }
 }
 
@@ -265,12 +269,27 @@ class Body extends StatelessWidget {
                 : Obx(() {
                     // dispose all detachached scroll controllers
                     homeScreenController.disposeDetachedScrollControllers();
+                    final trendingSongs =
+                        homeScreenController.featuredTrendingSongs;
                     final releases = homeScreenController.featuredReleases;
+                    final hasCarousel =
+                        homeScreenController.isContentFetched.value &&
+                            (trendingSongs.isNotEmpty || releases.isNotEmpty);
+                    final topInset = GetPlatform.isDesktop
+                        ? topPadding
+                        : MediaQuery.paddingOf(context).top;
                     final items = homeScreenController.isContentFetched.value
                         ? [
-                            if (releases.isNotEmpty)
+                            if (trendingSongs.isNotEmpty || releases.isNotEmpty)
                               MusicReleaseCarousel(
-                                key: ValueKey(releases.length),
+                                key: ValueKey(trendingSongs.isNotEmpty
+                                    ? 'songs_${trendingSongs.length}_${trendingSongs.first.id}'
+                                    : 'albums_${releases.length}'),
+                                topInset: topInset,
+                                songs: trendingSongs,
+                                onPlaySong: (song) =>
+                                    Get.find<PlayerController>()
+                                        .pushSongToQueue(song),
                                 albums: releases,
                                 onOpen: (album) => Get.toNamed(
                                   ScreenNavigationSetup.albumScreen,
@@ -329,9 +348,11 @@ class Body extends StatelessWidget {
                           parent: ClampingScrollPhysics()),
                       padding: EdgeInsets.only(
                           bottom: 200,
-                          top: GetPlatform.isDesktop
-                              ? topPadding
-                              : MediaQuery.of(context).padding.top + 4),
+                          top: hasCarousel
+                              ? 0
+                              : (GetPlatform.isDesktop
+                                  ? topPadding
+                                  : MediaQuery.of(context).padding.top + 4)),
                       itemCount: items.length,
                       // sections fade/slide in, staggered from the top
                       itemBuilder: (context, index) {

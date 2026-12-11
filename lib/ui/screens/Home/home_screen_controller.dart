@@ -29,6 +29,7 @@ class HomeScreenController extends GetxController {
   final middleContent = [].obs;
   final fixedContent = [].obs;
   final _newReleases = <Album>[].obs;
+  final _trendingSongs = <MediaItem>[].obs;
   final showVersionDialog = true.obs;
   //isHomeScreenOnTop var only useful if bottom nav enabled
   final isHomeSreenOnTop = true.obs;
@@ -40,7 +41,39 @@ class HomeScreenController extends GetxController {
     super.onInit();
     loadContent();
     _loadNewReleases();
+    _loadTrendingSongs();
     if (updateCheckFlag) _checkNewVersion();
+  }
+
+  List<MediaItem> get featuredTrendingSongs {
+    if (_trendingSongs.isNotEmpty) return _trendingSongs.toList();
+    final picks = quickPicks.value.songList;
+    if (picks.isNotEmpty) return picks.take(10).toList();
+    return const [];
+  }
+
+  Future<void> _loadTrendingSongs() async {
+    try {
+      final charts = await _musicServices.getCharts("Trending");
+      final seen = <String>{};
+      final songs = <MediaItem>[];
+      for (final chart in charts) {
+        final contents = chart['contents'];
+        if (contents is! List) continue;
+        for (final item in contents) {
+          if (item is MediaItem && item.id.isNotEmpty && seen.add(item.id)) {
+            songs.add(item);
+            if (songs.length >= 10) break;
+          }
+        }
+        if (songs.length >= 10) break;
+      }
+      if (songs.isNotEmpty && !isClosed) {
+        _trendingSongs.assignAll(songs);
+      }
+    } catch (error) {
+      printINFO('Trending carousel unavailable: $error');
+    }
   }
 
   List<Album> get featuredReleases {

@@ -75,6 +75,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   bool queueLoopModeEnabled = false;
   bool shuffleModeEnabled = false;
   bool loudnessNormalizationEnabled = false;
+  AndroidLoudnessEnhancer? _loudnessEnhancer;
   // var networkErrorPause = false;
   bool isSongLoading = false;
 
@@ -87,7 +88,13 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       JustAudioMediaKit.protocolWhitelist = const ['http', 'https', 'file'];
     }
     _mediaLibrary = MediaLibrary();
+    if (GetPlatform.isAndroid) {
+      _loudnessEnhancer = AndroidLoudnessEnhancer();
+    }
     _player = AudioPlayer(
+        audioPipeline: _loudnessEnhancer != null
+            ? AudioPipeline(androidAudioEffects: [_loudnessEnhancer!])
+            : null,
         audioLoadConfiguration: const AudioLoadConfiguration(
             androidLoadControl: AndroidLoadControl(
       minBufferDuration: Duration(seconds: 50),
@@ -107,6 +114,11 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         Hive.box('AppPrefs').get("queueLoopModeEnabled") ?? false;
     loudnessNormalizationEnabled =
         appPrefsBox.get("loudnessNormalizationEnabled") ?? false;
+    final initialBoostDb =
+        (appPrefsBox.get("loudnessBoostDb") as num?)?.toDouble() ?? 0.0;
+    if (_loudnessEnhancer != null && initialBoostDb > 0) {
+      unawaited(_applyLoudnessBoost(initialBoostDb));
+    }
     _listenForDurationChanges();
     if (GetPlatform.isAndroid) {
       _listenSessionIdStream();
@@ -828,6 +840,11 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         EqualizerService.openEqualizer(_player.androidAudioSessionId!);
         break;
 
+      case 'setLoudnessBoost':
+        final db = (extras?['db'] as num?)?.toDouble() ?? 0.0;
+        await _applyLoudnessBoost(db);
+        break;
+
       case 'saveSession':
         await saveSessionData();
         break;
@@ -893,6 +910,18 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     printINFO(
         "loudness:$currentLoudnessDb Normalized volume: $volumeAdjustment");
     _player.setVolume(volumeAdjustment.toDouble().clamp(0, 1.0));
+  }
+
+  Future<void> _applyLoudnessBoost(double db) async {
+    final enhancer = _loudnessEnhancer;
+    if (enhancer == null) return;
+    final clamped = db.clamp(0.0, 12.0);
+    try {
+      await enhancer.setEnabled(clamped > 0.0);
+      await enhancer.setTargetGain(clamped);
+    } catch (e) {
+      printERROR("LoudnessEnhancer error: $e");
+    }
   }
 
   Future<void> saveSessionData() async {

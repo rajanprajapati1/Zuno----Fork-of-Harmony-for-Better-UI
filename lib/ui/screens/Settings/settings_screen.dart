@@ -64,21 +64,26 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ]);
 
-        void selectMode({required bool movies}) {
-          if (isMovies == movies) {
+        final currentMode = isMovies
+            ? 'movies'
+            : (prefs.get('appMode')?.toString() == 'books'
+                ? 'books'
+                : 'music');
+
+        void selectMode(String mode) {
+          if (currentMode == mode) {
             Navigator.of(context).pop();
             return;
           }
-          prefs.put('appMode', movies ? 'movies' : 'music');
+          prefs.put('appMode', mode);
           Get.offAllNamed('/');
         }
-
         final backupTitle = "${'backup'.tr} & ${'restore'.tr}";
         return [
           const SizedBox(height: 12),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 350),
+              constraints: const BoxConstraints(maxWidth: 420),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -92,16 +97,40 @@ class SettingsScreen extends StatelessWidget {
                     child: _SettingsShortcut(
                       label: 'Music',
                       image: 'assets/onboarding/music.jpg',
-                      selected: !isMovies,
-                      onPressed: () => selectMode(movies: false),
+                      selected: currentMode != 'movies' && currentMode != 'books',
+                      onPressed: () => selectMode('music'),
                     ),
                   ),
                   Expanded(
                     child: _SettingsShortcut(
                       label: 'Movies & TV',
                       image: 'assets/onboarding/movies.jpg',
-                      selected: isMovies,
-                      onPressed: () => selectMode(movies: true),
+                      selected: currentMode == 'movies',
+                      onPressed: () => selectMode('movies'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _SettingsShortcut(
+                      label: 'Books',
+                      icon: Icons.menu_book_rounded,
+                      selected: currentMode == 'books',
+                      onPressed: () => selectMode('books'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _SettingsShortcut(
+                      label: 'Podcasts',
+                      icon: Icons.podcasts_rounded,
+                      selected: currentMode == 'podcasts',
+                      onPressed: () => selectMode('podcasts'),
+                    ),
+                  ),
+                  Expanded(
+                    child: _SettingsShortcut(
+                      label: 'ZunoTube',
+                      icon: Icons.play_circle_filled_rounded,
+                      selected: currentMode == 'zunotube',
+                      onPressed: () => selectMode('zunotube'),
                     ),
                   ),
                 ],
@@ -472,6 +501,31 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => Get.find<PlayerController>().openEqualizer(),
         ),
       if (GetPlatform.isAndroid)
+        Obx(() {
+          final boost = settingsController.loudnessBoostDb.value;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                title: const Text("Volume Boost"),
+                subtitle: Text(
+                  boost <= 0
+                      ? "Off (0 dB)"
+                      : "+${boost.toStringAsFixed(0)} dB preamp boost",
+                ),
+              ),
+              Slider(
+                value: boost,
+                min: 0,
+                max: 12,
+                divisions: 12,
+                label: boost <= 0 ? "Off" : "+${boost.toStringAsFixed(0)} dB",
+                onChanged: (v) => settingsController.setLoudnessBoostDb(v),
+              ),
+            ],
+          );
+        }),
+      if (GetPlatform.isAndroid)
         ListTile(
           title: Text("stopMusicOnTaskClear".tr),
           subtitle: Text("stopMusicOnTaskClearDes".tr),
@@ -653,12 +707,14 @@ class _SettingsShortcut extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.image,
+    this.icon = Icons.person_outline_rounded,
     this.selected = false,
   });
 
   final String label;
   final VoidCallback onPressed;
   final String? image;
+  final IconData icon;
   final bool selected;
 
   @override
@@ -694,7 +750,7 @@ class _SettingsShortcut extends StatelessWidget {
                 foregroundImage: asset == null ? null : AssetImage(asset),
                 foregroundColor: Colors.white,
                 child: asset == null
-                    ? const Icon(Icons.person_outline_rounded, size: 34)
+                    ? Icon(icon, size: 30)
                     : null,
               ),
             ),

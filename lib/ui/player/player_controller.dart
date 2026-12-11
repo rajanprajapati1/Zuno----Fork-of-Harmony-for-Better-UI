@@ -126,6 +126,12 @@ class PlayerController extends GetxController
       setVolume(appPrefs.get("volume") ?? 100);
     }
 
+    ever(currentSong, (MediaItem? song) {
+      if (isVideoMode.isTrue && song != null && _videoLoadedSongId != song.id) {
+        _loadVideoForSong(song);
+      }
+    });
+
     if ((appPrefs.get("playerUi") ?? 0) == 1) {
       initGesturePlayerStateAnimationController();
     }
@@ -146,12 +152,6 @@ class PlayerController extends GetxController
         CurvedAnimation(
             parent: gesturePlayerStateAnimationController!,
             curve: Curves.easeIn));
-
-    ever(currentSong, (MediaItem? song) {
-      if (isVideoMode.isTrue && song != null && _videoLoadedSongId != song.id) {
-        _loadVideoForSong(song);
-      }
-    });
   }
 
   void _setInitLyricsMode() {
@@ -927,13 +927,23 @@ class PlayerController extends GetxController
     await _loadVideoForSong(song);
   }
 
+  StreamSubscription<String>? _videoErrorSub;
+
   Future<void> _loadVideoForSong(MediaItem song) async {
     isVideoLoading.value = true;
     videoError.value = null;
     try {
       mk.MediaKit.ensureInitialized();
-      _videoPlayer ??= mk.Player();
-      videoController ??= VideoController(_videoPlayer!);
+      if (_videoPlayer == null) {
+        _videoPlayer = mk.Player();
+        videoController = VideoController(_videoPlayer!);
+        _videoErrorSub = _videoPlayer!.stream.error.listen((err) {
+          if (err.isNotEmpty) {
+            videoError.value = 'Video playback error';
+            isVideoLoading.value = false;
+          }
+        });
+      }
 
       final audioPosMs = progressBarStatus.value.current.inMilliseconds;
       if (buttonState.value == PlayButtonState.playing) {
@@ -948,13 +958,13 @@ class PlayerController extends GetxController
       if (currentSong.value?.id != song.id || !isVideoMode.value) return;
 
       final targetId = counterpart?.targetVideoId ?? song.id;
-      final url = await StreamProvider.fetchVideoUrl(
+      final stream = await StreamProvider.fetchVideoUrl(
         targetId,
         visitorData: Hive.box('AppPrefs').get('visitorId')?.toString(),
       );
       if (currentSong.value?.id != song.id || !isVideoMode.value) return;
 
-      if (url == null || url.isEmpty) {
+      if (stream == null || stream.url.isEmpty) {
         videoError.value = 'Music video unavailable';
         isVideoLoading.value = false;
         return;
@@ -962,16 +972,20 @@ class PlayerController extends GetxController
 
       _activeCounterpart = counterpart;
       _videoLoadedSongId = song.id;
-      await _videoPlayer!.open(
-        mk.Media(url, httpHeaders: {'User-Agent': StreamProvider.visionOsUa}),
-        play: false,
-      );
       final mappedMs =
           counterpart?.positionMap?.mapPosition(audioPosMs) ?? audioPosMs;
-      if (mappedMs > 0) {
-        await _videoPlayer!.seek(Duration(milliseconds: mappedMs));
+      await _videoPlayer!.open(
+        mk.Media(
+          stream.url,
+          httpHeaders: stream.headers,
+          start: mappedMs > 0 ? Duration(milliseconds: mappedMs) : null,
+        ),
+        play: stream.audioUrl == null,
+      );
+      if (stream.audioUrl != null) {
+        await _videoPlayer!.setAudioTrack(mk.AudioTrack.uri(stream.audioUrl!));
+        await _videoPlayer!.play();
       }
-      await _videoPlayer!.play();
     } catch (e) {
       videoError.value = 'Failed to load video';
     } finally {
@@ -1006,6 +1020,7 @@ class PlayerController extends GetxController
 
   @override
   void dispose() {
+    _videoErrorSub?.cancel();
     _videoPlayer?.dispose();
     _audioHandler.customAction('dispose');
     keyboardSubscription.cancel();

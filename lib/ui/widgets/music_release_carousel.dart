@@ -1,18 +1,26 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/models/album.dart';
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:zuno/ui/widgets/image_widget.dart';
 
 class MusicReleaseCarousel extends StatefulWidget {
   const MusicReleaseCarousel({
     super.key,
-    required this.albums,
-    required this.onOpen,
+    this.songs = const [],
+    this.onPlaySong,
+    this.albums = const [],
+    this.onOpen,
+    this.topInset = 0,
   });
 
+  final List<MediaItem> songs;
+  final ValueChanged<MediaItem>? onPlaySong;
   final List<Album> albums;
-  final ValueChanged<Album> onOpen;
+  final ValueChanged<Album>? onOpen;
+  final double topInset;
 
   @override
   State<MusicReleaseCarousel> createState() => _MusicReleaseCarouselState();
@@ -28,9 +36,11 @@ class _MusicReleaseCarouselState extends State<MusicReleaseCarousel> {
     super.dispose();
   }
 
+  int get _itemCount =>
+      widget.songs.isNotEmpty ? widget.songs.length : widget.albums.length;
+
   void _goTo(int index) {
-    if (!_pages.hasClients || index < 0 || index >= widget.albums.length)
-      return;
+    if (!_pages.hasClients || index < 0 || index >= _itemCount) return;
     _pages.animateToPage(
       index,
       duration: const Duration(milliseconds: 280),
@@ -40,15 +50,18 @@ class _MusicReleaseCarouselState extends State<MusicReleaseCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.albums.isEmpty) return const SizedBox.shrink();
+    if (_itemCount == 0) return const SizedBox.shrink();
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final textScale = MediaQuery.textScalerOf(context).scale(16);
         final height = (width * 1.12).clamp(350.0, 490.0) +
+            widget.topInset +
             (textScale - 16).clamp(0, 80) * 4;
         final behavior = ScrollConfiguration.of(context);
+        final arrowTop =
+            widget.topInset + (height - widget.topInset) * 0.42;
 
         return SizedBox(
           height: height,
@@ -61,28 +74,36 @@ class _MusicReleaseCarouselState extends State<MusicReleaseCarousel> {
                   PointerDeviceKind.mouse,
                 }),
                 onPageChanged: (index) => setState(() => _index = index),
-                itemCount: widget.albums.length,
-                itemBuilder: (context, index) => _ReleaseSlide(
-                  album: widget.albums[index],
-                  onOpen: () => widget.onOpen(widget.albums[index]),
-                ),
+                itemCount: _itemCount,
+                itemBuilder: (context, index) => widget.songs.isNotEmpty
+                    ? _TrendingSongSlide(
+                        song: widget.songs[index],
+                        rank: index + 1,
+                        topInset: widget.topInset,
+                        onPlay: () => widget.onPlaySong?.call(widget.songs[index]),
+                      )
+                    : _ReleaseSlide(
+                        album: widget.albums[index],
+                        topInset: widget.topInset,
+                        onOpen: () => widget.onOpen?.call(widget.albums[index]),
+                      ),
               ),
               if (width >= 600 && _index > 0)
                 PositionedDirectional(
                   start: 20,
-                  top: height * 0.42,
+                  top: arrowTop,
                   child: _arrow(
-                    'Previous release',
+                    'Previous',
                     Icons.arrow_back_ios_new_rounded,
                     () => _goTo(_index - 1),
                   ),
                 ),
-              if (width >= 600 && _index < widget.albums.length - 1)
+              if (width >= 600 && _index < _itemCount - 1)
                 PositionedDirectional(
                   end: 20,
-                  top: height * 0.42,
+                  top: arrowTop,
                   child: _arrow(
-                    'Next release',
+                    'Next',
                     Icons.arrow_forward_ios_rounded,
                     () => _goTo(_index + 1),
                   ),
@@ -107,10 +128,137 @@ class _MusicReleaseCarouselState extends State<MusicReleaseCarousel> {
   }
 }
 
+Widget _slideGradientOverlay(Color surface) => DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            surface.withValues(alpha: 0.65),
+            Colors.transparent,
+            surface.withValues(alpha: 0.82),
+            surface,
+          ],
+          stops: const [0.0, 0.25, 0.74, 1.0],
+        ),
+      ),
+    );
+
+class _TrendingSongSlide extends StatelessWidget {
+  const _TrendingSongSlide({
+    required this.song,
+    required this.rank,
+    required this.topInset,
+    required this.onPlay,
+  });
+
+  final MediaItem song;
+  final int rank;
+  final double topInset;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = Theme.of(context).scaffoldBackgroundColor;
+    final foreground = Theme.of(context).colorScheme.onSurface;
+    final artist = song.artist ?? '';
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ImageWidget(song: song, size: double.infinity),
+        _slideGradientOverlay(surface),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, topInset + 16, 20, 14),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.48),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: kAccent.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.local_fire_department_rounded,
+                            color: kAccent, size: 14),
+                        const SizedBox(width: 5),
+                        Text(
+                          'TRENDING #$rank',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    song.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 32,
+                      height: 1.06,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                  if (artist.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      artist,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(color: foreground.withValues(alpha: 0.78)),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: onPlay,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: kAccent,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                    label: const Text('Play now'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _ReleaseSlide extends StatelessWidget {
-  const _ReleaseSlide({required this.album, required this.onOpen});
+  const _ReleaseSlide({
+    required this.album,
+    required this.topInset,
+    required this.onOpen,
+  });
 
   final Album album;
+  final double topInset;
   final VoidCallback onOpen;
 
   @override
@@ -134,24 +282,11 @@ class _ReleaseSlide extends StatelessWidget {
           )
         else
           ImageWidget(album: album, size: double.infinity),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.transparent,
-                surface.withValues(alpha: 0.82),
-                surface
-              ],
-              stops: const [0.24, 0.74, 1],
-            ),
-          ),
-        ),
+        _slideGradientOverlay(surface),
         Align(
           alignment: Alignment.bottomCenter,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+            padding: EdgeInsets.fromLTRB(20, topInset + 16, 20, 14),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: Column(

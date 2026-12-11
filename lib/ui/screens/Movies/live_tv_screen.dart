@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:zuno/models/tv_show.dart';
@@ -125,13 +126,13 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
           children: [
             // Search bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Container(
                 decoration: BoxDecoration(
-                  color: movieSurface,
+                  color: const Color(0xFF18181C),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: Colors.white.withValues(alpha: 0.10),
                   ),
                 ),
                 child: TextField(
@@ -140,19 +141,33 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                   cursorColor: movieAccent,
                   style: GoogleFonts.plusJakartaSans(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: 14.5,
                   ),
                   decoration: InputDecoration(
                     hintText: widget.sportsOnly
                         ? 'Search sports channels…'
-                        : 'Search channels…',
+                        : 'Search live channels…',
                     hintStyle: GoogleFonts.plusJakartaSans(
-                      color: Colors.white.withValues(alpha: 0.4),
+                      color: Colors.white.withValues(alpha: 0.42),
                     ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
                       color: Colors.white.withValues(alpha: 0.55),
+                      size: 20,
                     ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              _filterChannels('');
+                            },
+                            icon: Icon(
+                              Icons.close_rounded,
+                              color: Colors.white.withValues(alpha: 0.55),
+                              size: 18,
+                            ),
+                          )
+                        : null,
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 13),
@@ -164,7 +179,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             // Category chips
             if (_categories.isNotEmpty)
               SizedBox(
-                height: 44,
+                height: 40,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -173,7 +188,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                         () => _selectCategory(null)),
                     ..._categories.map(
                       (cat) => _buildCategoryChip(
-                        cat,
+                        _formatCategory(cat),
                         _selectedCategory == cat,
                         () => _selectCategory(cat),
                       ),
@@ -183,10 +198,60 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
               ),
             if (!_isLoading && _filteredChannels.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                child: Text(
-                  '${_filteredChannels.length} channels',
-                  style: const TextStyle(color: movieMuted, fontSize: 13),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE53935).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(
+                          color:
+                              const Color(0xFFE53935).withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFF5252),
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                              .animate(onPlay: (c) => c.repeat(reverse: true))
+                              .scale(
+                                begin: const Offset(0.85, 0.85),
+                                end: const Offset(1.3, 1.3),
+                                duration: const Duration(milliseconds: 850),
+                              ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'LIVE',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${_filteredChannels.length} channels',
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -210,17 +275,22 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                         )
                       : GridView.builder(
                           padding: EdgeInsets.fromLTRB(
-                              16, 8, 16, movieScrollClearance(context)),
+                            16,
+                            6,
+                            16,
+                            72 + MediaQuery.paddingOf(context).bottom,
+                          ),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 160,
-                            childAspectRatio: 1.0,
+                            maxCrossAxisExtent: 175,
+                            childAspectRatio: 0.94,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
                           ),
                           itemCount: _filteredChannels.length,
                           itemBuilder: (context, index) =>
-                              _buildChannelCard(_filteredChannels[index]),
+                              _buildChannelCard(_filteredChannels[index])
+                                  .appear(index: index < 12 ? index : 12),
                         ),
             ),
           ],
@@ -266,71 +336,156 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     );
   }
 
+  String _formatCategory(String raw) {
+    if (raw.isEmpty) return raw;
+    return raw[0].toUpperCase() + raw.substring(1);
+  }
+
   Widget _buildChannelCard(TvChannel channel) {
+    final categoryLabel =
+        channel.categories.isNotEmpty ? _formatCategory(channel.categories.first) : 'Live';
+
     return TVFocusWrapper(
       onTap: () => _playChannel(channel),
-      borderRadius: BorderRadius.circular(14),
-      scaleFactor: 1.06,
+      borderRadius: BorderRadius.circular(16),
+      scaleFactor: 1.05,
       child: PressScale(
         child: Container(
           decoration: BoxDecoration(
-            color: movieSurface,
-            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1A1A20), Color(0xFF111115)],
+            ),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: Colors.white.withValues(alpha: 0.09),
             ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(
             children: [
-              // Channel logo
-              if (channel.logo != null && channel.logo!.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: CachedNetworkImage(
-                    imageUrl: channel.logo!,
-                    width: 60,
-                    height: 60,
-                    fit: BoxFit.contain,
-                    errorWidget: (_, __, ___) => Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.tv_rounded,
-                          color: Colors.white38, size: 30),
-                    ),
-                  ),
-                )
-              else
-                Container(
-                  width: 60,
-                  height: 60,
+              Positioned(
+                top: 10,
+                right: 10,
+                child: Container(
+                  width: 7,
+                  height: 7,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.tv_rounded,
-                      color: Colors.white38, size: 30),
-                ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  channel.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFFF5252),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF5252).withValues(alpha: 0.55),
+                        blurRadius: 6,
+                      ),
+                    ],
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (channel.logo != null && channel.logo!.isNotEmpty)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: CachedNetworkImage(
+                          imageUrl: channel.logo!,
+                          width: 54,
+                          height: 54,
+                          fit: BoxFit.contain,
+                          errorWidget: (_, __, ___) =>
+                              _ChannelMonogram(name: channel.name),
+                        ),
+                      )
+                    else
+                      _ChannelMonogram(name: channel.name),
+                    const SizedBox(height: 10),
+                    Text(
+                      channel.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        height: 1.2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      categoryLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChannelMonogram extends StatelessWidget {
+  const _ChannelMonogram({required this.name});
+
+  final String name;
+
+  static const _palette = [
+    Color(0xFF5E60CE),
+    Color(0xFF00B4D8),
+    Color(0xFFE53935),
+    Color(0xFFFB8C00),
+    Color(0xFF43A047),
+    Color(0xFF8E24AA),
+  ];
+
+  String get _initials {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    final list = parts.toList();
+    if (list.isEmpty) return 'TV';
+    if (list.length == 1) {
+      return list.first.substring(0, list.first.length.clamp(1, 2)).toUpperCase();
+    }
+    return (list[0][0] + list[1][0]).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = _palette[name.hashCode.abs() % _palette.length];
+    return Container(
+      width: 54,
+      height: 54,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            tint.withValues(alpha: 0.34),
+            tint.withValues(alpha: 0.14),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tint.withValues(alpha: 0.45)),
+      ),
+      child: Center(
+        child: Text(
+          _initials,
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
           ),
         ),
       ),

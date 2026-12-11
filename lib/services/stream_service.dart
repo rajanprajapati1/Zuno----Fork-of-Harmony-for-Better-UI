@@ -140,14 +140,50 @@ class StreamProvider {
     return body;
   }
 
-  /// Fetch a direct playable muxed MP4 video URL (audio+video) for [videoId].
-  static Future<String?> fetchVideoUrl(String videoId,
-      {String? visitorData}) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+  static const _androidVrUa =
+      'com.google.android.apps.youtube.vr.oculus/1.61.48 '
+      '(Linux; U; Android 12; en_US; Oculus Quest 3; '
+      'Build/SQ3A.220605.009.A1; Cronet/132.0.6808.3)';
+
+  static Future<({String url, String? audioUrl, Map<String, String> headers})?>
+      _fetchAndroidVrVideo(String id, {String? visitorData}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
-      final body = await _requestVisionOsPlayer(client, videoId,
-          visitorData: visitorData);
-      final rawFormats = (body?['streamingData']?['formats'] as List?) ?? [];
+      final effectiveVisitor = (visitorData != null && visitorData.isNotEmpty)
+          ? visitorData
+          : await _getVisitorData(client);
+      final req = await client.postUrl(Uri.parse(
+          'https://music.youtube.com/youtubei/v1/player?prettyPrint=false'));
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.headers.set(HttpHeaders.userAgentHeader, _androidVrUa);
+      req.headers.set('X-YouTube-Client-Name', '28');
+      req.headers.set('X-YouTube-Client-Version', '1.61.48');
+      if (effectiveVisitor != null && effectiveVisitor.isNotEmpty) {
+        req.headers.set('X-Goog-Visitor-Id', effectiveVisitor);
+      }
+      req.write(jsonEncode({
+        'videoId': id,
+        'context': {
+          'client': {
+            'clientName': 'ANDROID_VR',
+            'clientVersion': '1.61.48',
+            'userAgent': _androidVrUa,
+            'hl': 'en',
+            'gl': 'US',
+            if (effectiveVisitor != null && effectiveVisitor.isNotEmpty)
+              'visitorData': effectiveVisitor,
+          }
+        }
+      }));
+      final res = await req.close().timeout(const Duration(seconds: 7));
+      if (res.statusCode != 200) return null;
+      final body = jsonDecode(await res.transform(utf8.decoder).join());
+      if (body is! Map || body['playabilityStatus']?['status'] != 'OK') {
+        return null;
+      }
+      final sd = body['streamingData'];
+      if (sd is! Map) return null;
+      final rawFormats = (sd['formats'] as List?) ?? const [];
       final muxed = <Map<dynamic, dynamic>>[];
       for (final f in rawFormats) {
         if (f is! Map) continue;
@@ -165,21 +201,126 @@ class StreamProvider {
           (f) => ((f['height'] as num?)?.toInt() ?? 0) <= 720,
           orElse: () => muxed.first,
         );
-        return preferred['url']?.toString();
+        return (
+          url: preferred['url'].toString(),
+          audioUrl: null,
+          headers: const <String, String>{'User-Agent': _androidVrUa},
+        );
+      }
+      final hls = sd['hlsManifestUrl']?.toString();
+      if (hls != null && hls.isNotEmpty) {
+        return (
+          url: hls,
+          audioUrl: null,
+          headers: const <String, String>{'User-Agent': _androidVrUa},
+        );
       }
     } catch (_) {
     } finally {
       client.close(force: true);
     }
+    return null;
+  }
+
+  static Future<({String url, String? audioUrl, Map<String, String> headers})?>
+      _fetchVisionOsAdaptiveVideo(String id, {String? visitorData}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final body = await _requestVisionOsPlayer(client, id,
+          visitorData: visitorData);
+      final adaptive = (body?['streamingData']?['adaptiveFormats'] as List?) ??
+          const [];
+      final videos = <Map<dynamic, dynamic>>[];
+      final audios = <Map<dynamic, dynamic>>[];
+      for (final f in adaptive) {
+        if (f is! Map) continue;
+        final url = f['url']?.toString();
+        final mime = f['mimeType']?.toString() ?? '';
+        if (url == null || url.isEmpty) continue;
+        if (mime.startsWith('video/mp4')) {
+          videos.add(f);
+        } else if (mime.startsWith('audio/mp4')) {
+          audios.add(f);
+        }
+      }
+      if (videos.isEmpty || audios.isEmpty) return null;
+      videos.sort((a, b) =>
+          ((b['height'] as num?)?.toInt() ?? 0)
+              .compareTo((a['height'] as num?)?.toInt() ?? 0));
+      audios.sort((a, b) =>
+          ((b['bitrate'] as num?)?.toInt() ?? 0)
+              .compareTo((a['bitrate'] as num?)?.toInt() ?? 0));
+      final pickedVideo = videos.firstWhere(
+        (f) => ((f['height'] as num?)?.toInt() ?? 0) <= 720,
+        orElse: () => videos.first,
+      );
+      return (
+        url: pickedVideo['url'].toString(),
+        audioUrl: audios.first['url'].toString(),
+        headers: const <String, String>{'User-Agent': visionOsUa},
+      );
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Fetch a direct playable video stream (muxed MP4, adaptive 720p MP4 + audio,
+  /// or HLS) and matching headers for [videoId].
+  static Future<({String url, String? audioUrl, Map<String, String> headers})?>
+      fetchVideoUrl(String videoId, {String? visitorData}) async {
+    final id = (videoId.length == 15 && videoId.startsWith('MPED'))
+        ? videoId.substring(4)
+        : videoId;
+
+    final vr = await _fetchAndroidVrVideo(id, visitorData: visitorData);
+    if (vr != null) return vr;
+
+    final visionVideo =
+        await _fetchVisionOsAdaptiveVideo(id, visitorData: visitorData);
+    if (visionVideo != null) return visionVideo;
 
     final yt = YoutubeExplode();
     try {
-      final manifest = await yt.videos.streams.getManifest(videoId,
-          ytClients: [YoutubeApiClient.android, YoutubeApiClient.ios]);
-      if (manifest.muxed.isNotEmpty) {
-        return manifest.muxed.bestQuality.url.toString();
+      for (final client in [
+        YoutubeApiClient.androidVr,
+        YoutubeApiClient.androidSdkless,
+        YoutubeApiClient.android,
+        YoutubeApiClient.tv,
+      ]) {
+        try {
+          final manifest = await yt.videos.streams.getManifest(
+            id,
+            ytClients: [client],
+            requireWatchPage: false,
+          );
+          if (manifest.muxed.isNotEmpty) {
+            final best = manifest.muxed.bestQuality;
+            final ua = client.payload['context']?['client']?['userAgent']
+                ?.toString();
+            return (
+              url: best.url.toString(),
+              audioUrl: null,
+              headers: (ua != null && ua.isNotEmpty)
+                  ? <String, String>{'User-Agent': ua}
+                  : const <String, String>{},
+            );
+          }
+        } catch (_) {}
       }
-    } catch (_) {
+      try {
+        final hlsUrl = await yt.videos.streamsClient.getHttpLiveStreamUrl(
+          VideoId(id),
+        );
+        if (hlsUrl.isNotEmpty) {
+          return (
+            url: hlsUrl,
+            audioUrl: null,
+            headers: const <String, String>{},
+          );
+        }
+      } catch (_) {}
     } finally {
       yt.close();
     }

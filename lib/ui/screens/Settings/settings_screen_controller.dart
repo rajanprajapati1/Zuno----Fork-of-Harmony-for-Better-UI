@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -30,6 +31,7 @@ class SettingsScreenController extends GetxController {
   final themeModetype = ThemeType.dynamic.obs;
   final skipSilenceEnabled = false.obs;
   final loudnessNormalizationEnabled = false.obs;
+  final loudnessBoostDb = 0.0.obs;
   final noOfHomeScreenContent = 10.obs;
   final streamingQuality = AudioQuality.High.obs;
   final playerUi = 0.obs;
@@ -120,6 +122,10 @@ class SettingsScreenController extends GetxController {
     loudnessNormalizationEnabled.value = isDesktop
         ? false
         : (setBox.get("loudnessNormalizationEnabled") ?? false);
+    loudnessBoostDb.value = isDesktop
+        ? 0.0
+        : ((setBox.get("loudnessBoostDb") as num?)?.toDouble() ?? 0.0)
+            .clamp(0.0, 12.0);
     autoOpenPlayer.value = (setBox.get("autoOpenPlayer") ?? true);
     restorePlaybackSession.value =
         setBox.get("restrorePlaybackSession") ?? false;
@@ -368,6 +374,16 @@ class SettingsScreenController extends GetxController {
     Get.find<PlayerController>().toggleSkipSilence(val);
     setBox.put('skipSilenceEnabled', val);
     skipSilenceEnabled.value = val;
+  }
+
+  Future<void> setLoudnessBoostDb(double db) async {
+    final clamped = db.clamp(0.0, 12.0);
+    loudnessBoostDb.value = clamped;
+    setBox.put("loudnessBoostDb", clamped);
+    if (Get.isRegistered<AudioHandler>()) {
+      await Get.find<AudioHandler>()
+          .customAction('setLoudnessBoost', {'db': clamped});
+    }
   }
 
   void toggleLoudnessNormalization(bool val) {

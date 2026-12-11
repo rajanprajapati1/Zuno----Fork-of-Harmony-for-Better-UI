@@ -11,7 +11,7 @@ class _Mode {
   final String id;
   final String label;
   final String chip;
-  final String image;
+  final String? image;
   final IconData icon;
   final Color accent;
 
@@ -19,7 +19,7 @@ class _Mode {
     required this.id,
     required this.label,
     required this.chip,
-    required this.image,
+    this.image,
     required this.icon,
     required this.accent,
   });
@@ -41,6 +41,27 @@ const _modes = [
     image: 'assets/onboarding/movies.jpg',
     icon: Icons.movie_rounded,
     accent: Color(0xFFE50914),
+  ),
+  _Mode(
+    id: 'books',
+    label: 'Books',
+    chip: 'E-books, classics & library',
+    icon: Icons.menu_book_rounded,
+    accent: Color(0xFFF3C307),
+  ),
+  _Mode(
+    id: 'podcasts',
+    label: 'Podcasts',
+    chip: 'Shows, RSS & YouTube videos',
+    icon: Icons.podcasts_rounded,
+    accent: Color(0xFF9B6BFF),
+  ),
+  _Mode(
+    id: 'zunotube',
+    label: 'ZunoTube',
+    chip: 'All YouTube videos & channels',
+    icon: Icons.play_circle_filled_rounded,
+    accent: Color(0xFFFF0033),
   ),
 ];
 
@@ -147,13 +168,35 @@ class _ModeCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(mode.image, fit: BoxFit.cover)
-                      .animate(onPlay: (c) => c.repeat(reverse: true))
-                      .scaleXY(
-                          begin: 1,
-                          end: 1.07,
-                          duration: const Duration(seconds: 12),
-                          curve: Curves.easeInOut),
+                  if (mode.image != null)
+                    Image.asset(mode.image!, fit: BoxFit.cover)
+                        .animate(onPlay: (c) => c.repeat(reverse: true))
+                        .scaleXY(
+                            begin: 1,
+                            end: 1.07,
+                            duration: const Duration(seconds: 12),
+                            curve: Curves.easeInOut)
+                  else
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            mode.accent.withValues(alpha: 0.35),
+                            const Color(0xFF1A1625),
+                            const Color(0xFF0E0B0B),
+                          ],
+                        ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          mode.icon,
+                          size: 110,
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                      ),
+                    ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

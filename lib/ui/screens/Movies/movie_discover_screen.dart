@@ -92,10 +92,18 @@ class MovieDiscoverScreen extends StatelessWidget {
           if (selectedGenreId != null)
             _buildGenreResults(context, controller)
           else ...[
+            // Featured
+            _buildMovieRow(
+              context,
+              title: 'Featured',
+              movies: controller.trendingMovies,
+              rowIndex: 2,
+            ),
+
             // Continue Watching
             if (streamService.continueWatching.isNotEmpty)
               _buildContinueWatchingRow(context, streamService)
-                  .appear(index: 2),
+                  .appear(index: 3),
 
             if (controller.trendingMovies.length >= 3)
               _buildMovieRow(
@@ -104,16 +112,8 @@ class MovieDiscoverScreen extends StatelessWidget {
                 format: MovieShelfFormat.largePoster,
                 movies: controller.trendingMovies.take(10).toList(),
                 showRank: true,
-                rowIndex: 3,
+                rowIndex: 4,
               ),
-
-            // Trending Now
-            _buildMovieRow(
-              context,
-              title: 'Trending Now',
-              movies: controller.trendingMovies,
-              rowIndex: 4,
-            ),
 
             // Bollywood & Hindi
             _buildMovieRow(
