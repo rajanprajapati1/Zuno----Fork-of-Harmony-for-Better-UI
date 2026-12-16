@@ -1,17 +1,12 @@
 import 'package:zuno/ui/utils/brand.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:zuno/services/session_guard.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen.dart';
 import 'package:zuno/ui/widgets/motion.dart';
 
-/// Spotify-style gesture-driven left drawer (swipe from left edge — no
-/// hamburger button) showing profile, Music / Movies / Books mode switchers,
-/// Settings, and Sign Out.
+/// Icon-only shortcuts shared by the sliding and scaffold drawers.
 class ZunoAppDrawer extends StatelessWidget {
   const ZunoAppDrawer({
     super.key,
@@ -20,7 +15,8 @@ class ZunoAppDrawer extends StatelessWidget {
     this.onRecents,
   });
 
-  /// 'music' | 'movies' | 'books'
+  static const railWidth = 76.0;
+  static const _surface = Color(0xFFF2F3F5);
   final String currentMode;
   final VoidCallback? onExplore;
   final VoidCallback? onRecents;
@@ -67,176 +63,64 @@ class ZunoAppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user =
-        Firebase.apps.isEmpty ? null : FirebaseAuth.instance.currentUser;
-    final prefs = Hive.box('AppPrefs');
-    final rawName = user?.displayName?.trim();
-    final displayName = (rawName != null && rawName.isNotEmpty)
-        ? rawName
-        : (user?.email?.split('@').first ?? 'Zuno');
-    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'Z';
-    final subLabel = user?.email ??
-        (prefs.get('isDemoSession') == true ? 'Demo session' : 'View profile');
+    void settings() {
+      _closeDrawer(context);
+      SettingsScreen.open(context, isMovies: currentMode == 'movies');
+    }
 
     return Drawer(
-      width: 300,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+      width: railWidth,
+      backgroundColor: _surface,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(),
       child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Profile header (exact Spotify drawer layout)
-            InkWell(
-              onTap: () {
-                _closeDrawer(context);
-                SettingsScreen.open(context, isMovies: currentMode == 'movies');
-              },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: kAccent,
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: kInk,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: kInk.withValues(alpha: 0.55),
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ).animate().fadeIn(duration: 200.ms).slideX(begin: -0.06, end: 0),
-            Divider(
-              height: 1,
-              thickness: 0.6,
-              color: kInk.withValues(alpha: 0.08),
+        left: false,
+        right: false,
+        child: CustomScrollView(
+          primary: false,
+          physics: const ClampingScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.only(top: 12),
+              sliver: SliverList.list(children: [
+                _Shortcut(Icons.person_outline_rounded, 'Profile', settings),
+                const _Separator(),
+                for (final (mode, label, icon) in const [
+                  ('music', 'Music', Icons.music_note_rounded),
+                  ('movies', 'Movies', Icons.movie_outlined),
+                  ('books', 'Books', Icons.menu_book_rounded),
+                  ('podcasts', 'Podcasts', Icons.podcasts_rounded),
+                  ('zunotube', 'ZunoTube', Icons.play_circle_outline_rounded),
+                ])
+                  _Shortcut(icon, label, () => _switchMode(context, mode),
+                      active: mode == currentMode),
+                if (onExplore != null || onRecents != null) const _Separator(),
+                if (onExplore != null)
+                  _Shortcut(Icons.bolt_rounded, "What's new", () {
+                    _closeDrawer(context);
+                    onExplore!();
+                  }),
+                if (onRecents != null)
+                  _Shortcut(Icons.history_rounded, 'Recents', () {
+                    _closeDrawer(context);
+                    onRecents!();
+                  }),
+              ]),
             ),
-
-            // Mode switchers row (circular avatars matching Spotify account row)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-              child: Row(
-                children: [
-                  _ModeBubble(
-                    icon: Icons.music_note_rounded,
-                    label: 'Music',
-                    color: const Color(0xFFD91E49),
-                    active: currentMode == 'music',
-                    onTap: () => _switchMode(context, 'music'),
-                  ),
-                  const SizedBox(width: 14),
-                  _ModeBubble(
-                    icon: Icons.movie_rounded,
-                    label: 'Movies',
-                    color: const Color(0xFFE50914),
-                    active: currentMode == 'movies',
-                    onTap: () => _switchMode(context, 'movies'),
-                  ),
-                  const SizedBox(width: 14),
-                  _ModeBubble(
-                    icon: Icons.menu_book_rounded,
-                    label: 'Books',
-                    color: const Color(0xFF966600),
-                    active: currentMode == 'books',
-                    onTap: () => _switchMode(context, 'books'),
-                  ),
-                  const SizedBox(width: 14),
-                  _ModeBubble(
-                    icon: Icons.podcasts_rounded,
-                    label: 'Podcasts',
-                    color: const Color(0xFF9B6BFF),
-                    active: currentMode == 'podcasts',
-                    onTap: () => _switchMode(context, 'podcasts'),
-                  ),
-                  const SizedBox(width: 14),
-                  _ModeBubble(
-                    icon: Icons.play_circle_filled_rounded,
-                    label: 'ZunoTube',
-                    color: const Color(0xFFFF0033),
-                    active: currentMode == 'zunotube',
-                    onTap: () => _switchMode(context, 'zunotube'),
-                  ),
-                ],
-              ),
-            ).animate().fadeIn(delay: 50.ms, duration: 220.ms).slideX(begin: -0.06, end: 0),
-
-            const SizedBox(height: 4),
-            if (onExplore != null)
-              _DrawerMenuTile(
-                icon: Icons.bolt_rounded,
-                label: "What's new",
-                onTap: () {
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child:
+                  Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                const SizedBox(height: 12),
+                _Shortcut(
+                    Icons.settings_outlined, 'Settings and privacy', settings),
+                _Shortcut(Icons.logout_rounded, 'Log out', () {
                   _closeDrawer(context);
-                  onExplore!();
-                },
-              ).animate().fadeIn(delay: 90.ms, duration: 220.ms).slideX(begin: -0.05, end: 0),
-            if (onRecents != null)
-              _DrawerMenuTile(
-                icon: Icons.history_rounded,
-                label: 'Recents',
-                onTap: () {
-                  _closeDrawer(context);
-                  onRecents!();
-                },
-              ).animate().fadeIn(delay: 120.ms, duration: 220.ms).slideX(begin: -0.05, end: 0),
-            _DrawerMenuTile(
-              icon: Icons.settings_outlined,
-              label: 'Settings and privacy',
-              onTap: () {
-                _closeDrawer(context);
-                SettingsScreen.open(context, isMovies: currentMode == 'movies');
-              },
-            ).animate().fadeIn(delay: 150.ms, duration: 220.ms).slideX(begin: -0.05, end: 0),
-            const Spacer(),
-            Divider(
-              height: 1,
-              thickness: 0.6,
-              color: kInk.withValues(alpha: 0.08),
+                  SessionGuard.confirmLogout();
+                }),
+                const SizedBox(height: 10),
+              ]),
             ),
-            _DrawerMenuTile(
-              icon: Icons.logout_rounded,
-              label: 'Log out',
-              onTap: () {
-                _closeDrawer(context);
-                SessionGuard.confirmLogout();
-              },
-            ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -244,127 +128,65 @@ class ZunoAppDrawer extends StatelessWidget {
   }
 }
 
-class _ModeBubble extends StatelessWidget {
-  const _ModeBubble({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.active,
-    required this.onTap,
-  });
+class _Separator extends StatelessWidget {
+  const _Separator();
 
+  @override
+  Widget build(BuildContext context) => const Divider(
+      height: 18,
+      thickness: 1,
+      indent: 22,
+      endIndent: 22,
+      color: Color(0x16000000));
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut(this.icon, this.label, this.onTap, {this.active = false});
   final IconData icon;
   final String label;
-  final Color color;
+  final VoidCallback onTap;
   final bool active;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
+    final radius = BorderRadius.circular(active ? 16 : 24);
+    return Semantics(
+      selected: active,
+      button: true,
+      label: label,
       onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(2.5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: active ? kInk : Colors.transparent,
-                width: 2,
-              ),
+      excludeSemantics: true,
+      child: SizedBox(
+          height: 56,
+          child: Stack(alignment: Alignment.center, children: [
+            if (active)
+              const Positioned(
+                  left: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: kInk,
+                        borderRadius:
+                            BorderRadius.horizontal(right: Radius.circular(4))),
+                    child: SizedBox(width: 4, height: 26),
+                  )),
+            Tooltip(
+              message: label,
+              child: PressScale(
+                  scale: .92,
+                  child: Material(
+                    color: active ? kInk : Colors.white,
+                    borderRadius: radius,
+                    child: InkWell(
+                      onTap: onTap,
+                      borderRadius: radius,
+                      child: SizedBox.square(
+                          dimension: 48,
+                          child: Icon(icon,
+                              color: active ? Colors.white : kInk, size: 23)),
+                    ),
+                  )),
             ),
-            child: CircleAvatar(
-              radius: 22,
-              backgroundColor: active
-                  ? color
-                  : kInk.withValues(alpha: 0.1),
-              child: Icon(
-                icon,
-                size: 21,
-                color: active ? Colors.white : Colors.black87,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? kInk : Colors.black54,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DrawerMenuTile extends StatelessWidget {
-  const _DrawerMenuTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-      leading: Icon(icon, color: kInk, size: 24),
-      title: Text(
-        label,
-        style: const TextStyle(
-          color: kInk,
-          fontSize: 15.5,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      onTap: onTap,
-    );
-  }
-}
-
-/// Smoothly slides and scales the main screen body aside when the left
-/// [ZunoAppDrawer] opens, and restores it to full-screen when closed.
-class ZunoSlideBody extends StatelessWidget {
-  const ZunoSlideBody({
-    super.key,
-    required this.isOpen,
-    required this.child,
-  });
-
-  final bool isOpen;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: Motion.medium,
-      curve: Motion.curve,
-      transform: Matrix4.identity()
-        ..translateByDouble(
-          isOpen ? 260.0 : 0.0,
-          isOpen ? 16.0 : 0.0,
-          0.0,
-          1.0,
-        )
-        ..scaleByDouble(
-          isOpen ? 0.92 : 1.0,
-          isOpen ? 0.92 : 1.0,
-          1.0,
-          1.0,
-        ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(isOpen ? 24 : 0),
-        child: child,
-      ),
+          ])),
     );
   }
 }
@@ -399,7 +221,7 @@ class ZunoSyncDrawerHost extends StatefulWidget {
     super.key,
     required this.drawer,
     required this.child,
-    this.drawerWidth = 285.0,
+    this.drawerWidth = ZunoAppDrawer.railWidth,
     this.enabled = true,
   });
 
@@ -430,7 +252,7 @@ class _ZunoSyncDrawerHostState extends State<ZunoSyncDrawerHost>
       begin: const Offset(-0.22, 0),
       end: Offset.zero,
     ).animate(_controller);
-    _scrimFade = Tween<double>(begin: 0.0, end: 0.28).animate(_controller);
+    _scrimFade = Tween<double>(begin: 0.0, end: 0.10).animate(_controller);
   }
 
   void _syncOpenFlag() {
@@ -448,11 +270,19 @@ class _ZunoSyncDrawerHostState extends State<ZunoSyncDrawerHost>
 
   void _open() {
     if (!widget.enabled) return;
-    _controller.animateTo(1.0, curve: Curves.easeOutCubic);
+    _settle(1);
   }
 
   void _close() {
-    _controller.animateTo(0.0, curve: Curves.easeOutCubic);
+    _settle(0);
+  }
+
+  void _settle(double target) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = target;
+      return;
+    }
+    _controller.animateTo(target, curve: Curves.easeOutCubic);
   }
 
   void _toggle() {
@@ -525,7 +355,7 @@ class _ZunoSyncDrawerHostState extends State<ZunoSyncDrawerHost>
           child: child!,
         ),
         child: ColoredBox(
-          color: Colors.white,
+          color: ZunoAppDrawer._surface,
           child: Stack(
             children: [
               Positioned(
@@ -555,7 +385,13 @@ class _ZunoSyncDrawerHostState extends State<ZunoSyncDrawerHost>
                 child: bodyStack,
                 builder: (context, cached) => Transform.translate(
                   offset: Offset(widget.drawerWidth * _controller.value, 0),
-                  child: cached,
+                  child: ClipRRect(
+                    clipBehavior:
+                        _controller.value == 0 ? Clip.none : Clip.antiAlias,
+                    borderRadius: BorderRadius.horizontal(
+                        left: Radius.circular(22 * _controller.value)),
+                    child: cached,
+                  ),
                 ),
               ),
               Positioned(
