@@ -61,6 +61,14 @@ class CollectionTracks extends StatelessWidget {
         final searching = c.isSearchingOn.value;
         final downloader = Get.find<Downloader>();
         final queued = downloader.playlistQueue.containsKey(id);
+        final detail = description?.trim() ?? '';
+        final redundant = {
+          '',
+          'album',
+          'playlist',
+          title.toLowerCase(),
+          subtitle?.toLowerCase()
+        }.contains(detail.toLowerCase());
         final menu = [
           ...actions,
           if (count > 0) ...[
@@ -96,10 +104,10 @@ class CollectionTracks extends StatelessWidget {
               if (i == 0) {
                 if (searching || count == 0) return const SizedBox.shrink();
                 return Column(children: [
-                  if (description?.trim().isNotEmpty == true)
+                  if (!redundant)
                     Padding(
                         padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
-                        child: Text(description!,
+                        child: Text(detail,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium)),

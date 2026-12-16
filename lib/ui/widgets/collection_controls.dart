@@ -21,54 +21,71 @@ class CollectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Theme.of(context).colorScheme.onSurface;
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-        child: FrostedSurface(
-          radius: 26,
-          opacity: .88,
-          child: SizedBox(
-            height: 62,
-            child: Row(children: [
-              IconButton(
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-              ),
-              if (art != null) ...[art!, const SizedBox(width: 10)],
-              Expanded(
-                  child: Semantics(
-                      header: true,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Flexible(
-                              child: Text(title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: headerFont(
-                                      size: art == null ? 21 : 18,
-                                      color: ink))),
-                          if (subtitle?.isNotEmpty == true) ...[
-                            const SizedBox(height: 3),
-                            Flexible(
-                                child: Text(subtitle!,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        color: ink.withValues(alpha: .65),
-                                        fontSize: 13))),
-                          ],
-                        ],
-                      ))),
-              if (trailing != null) trailing! else const SizedBox(width: 16),
-            ]),
+    final surface = Theme.of(context).scaffoldBackgroundColor;
+    final statusHeight = MediaQuery.paddingOf(context).top;
+    return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [surface, surface.withValues(alpha: 0)],
+            stops: [(statusHeight + 6) / inset(context), 1],
           ),
         ),
-      ),
-    );
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: FrostedSurface(
+              radius: 26,
+              opacity: .88,
+              child: SizedBox(
+                height: 62,
+                child: Row(children: [
+                  IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon:
+                        const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                  ),
+                  if (art != null) ...[art!, const SizedBox(width: 10)],
+                  Expanded(
+                      child: Semantics(
+                          header: true,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Flexible(
+                                  child: Text(title,
+                                      maxLines:
+                                          subtitle?.isNotEmpty == true ? 1 : 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: headerFont(
+                                          size: art == null ? 21 : 18,
+                                          color: ink))),
+                              if (subtitle?.isNotEmpty == true) ...[
+                                const SizedBox(height: 3),
+                                Flexible(
+                                    child: Text(subtitle!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: ink.withValues(alpha: .65),
+                                            fontSize: 13))),
+                              ],
+                            ],
+                          ))),
+                  if (trailing != null)
+                    trailing!
+                  else
+                    const SizedBox(width: 16),
+                ]),
+              ),
+            ),
+          ),
+        ));
   }
 }
 

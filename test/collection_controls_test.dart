@@ -60,7 +60,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.sort_rounded));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('sortByDuration'));
+    await tester.tap(
+        find.widgetWithText(CheckedPopupMenuItem<SortType>, 'sortByDuration'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_downward_rounded));
     await tester.pumpAndSettle();

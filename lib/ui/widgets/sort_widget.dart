@@ -172,7 +172,7 @@ class SortWidget extends StatelessWidget {
                       ),
                     ),
                     PopupMenuButton<SortType>(
-                      tooltip: "sortByName".tr,
+                      tooltip: "Sort",
                       icon: const Icon(Icons.sort_rounded, size: 22),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18)),
@@ -314,7 +314,6 @@ class SortWidget extends StatelessWidget {
     return IconButton(
       icon: Icon(icon),
       padding: const EdgeInsets.all(0),
-      color: Theme.of(Get.context!).colorScheme.onSurface,
       iconSize: 20,
       splashRadius: 20,
       visualDensity: const VisualDensity(horizontal: -3, vertical: -3),

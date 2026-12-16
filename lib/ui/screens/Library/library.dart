@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import 'package:zuno/ui/widgets/modification_list.dart';
 import '../../../models/playlist.dart';
 import '../../widgets/piped_sync_widget.dart';
+import '../../widgets/create_playlist_dialog.dart';
+import '../../widgets/frosted_surface.dart';
 import 'library_controller.dart';
 import '../../widgets/content_list_widget_item.dart';
 import '../../widgets/list_widget.dart';
@@ -25,9 +27,7 @@ class SongsLibraryWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           isBottomNavActive
-              ? const SizedBox(
-                  height: 10,
-                )
+              ? const SizedBox.shrink()
               : Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -81,12 +81,10 @@ class SongsLibraryWidget extends StatelessWidget {
                         screenController: controller,
                       ))
                 : Expanded(
-                    child: Center(
-                        child: Text(
-                      "noOfflineSong".tr,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    )),
-                  );
+                    child: _EmptyLibrary(
+                    icon: Icons.music_note_rounded,
+                    message: "noOfflineSong".tr,
+                  ));
           })
         ],
       ),
@@ -126,9 +124,7 @@ class PlaylistNAlbumLibraryWidget extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 isBottomNavActive
-                    ? const SizedBox(
-                        height: 10,
-                      )
+                    ? const SizedBox.shrink()
                     : Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
@@ -240,11 +236,13 @@ class PlaylistNAlbumLibraryWidget extends StatelessWidget {
                                       )),
                             );
                           })
-                    : Center(
-                        child: Text(
-                        "noBookmarks".tr,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ));
+                    : _EmptyLibrary(
+                        icon: isAlbumContent
+                            ? Icons.album_outlined
+                            : Icons.queue_music_rounded,
+                        message: "noBookmarks".tr,
+                        createPlaylist: !isAlbumContent,
+                      );
               },
             ),
           )
@@ -269,9 +267,7 @@ class LibraryArtistWidget extends StatelessWidget {
       child: Column(
         children: [
           isBottomNavActive
-              ? const SizedBox(
-                  height: 10,
-                )
+              ? const SizedBox.shrink()
               : Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -297,13 +293,53 @@ class LibraryArtistWidget extends StatelessWidget {
           Obx(() => cntrller.libraryArtists.isNotEmpty
               ? ListWidget(cntrller.libraryArtists, "Library Artists", true)
               : Expanded(
-                  child: Center(
-                      child: Text(
-                  "noBookmarks".tr,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ))))
+                  child: _EmptyLibrary(
+                      icon: Icons.people_alt_outlined,
+                      message: "noBookmarks".tr))),
         ],
       ),
     );
+  }
+}
+
+class _EmptyLibrary extends StatelessWidget {
+  const _EmptyLibrary(
+      {required this.icon, required this.message, this.createPlaylist = false});
+  final IconData icon;
+  final String message;
+  final bool createPlaylist;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxHeight < 350;
+      return Center(
+          child: SingleChildScrollView(
+        padding: EdgeInsets.only(bottom: compact ? 0 : 130, right: 14),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!compact) ...[
+            FrostedSurface(
+                blur: 0,
+                radius: 30,
+                child: SizedBox.square(
+                    dimension: 60,
+                    child: Icon(icon,
+                        size: 28, color: theme.colorScheme.primary))),
+            const SizedBox(height: 14),
+          ],
+          Text(message,
+              textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+          if (createPlaylist)
+            TextButton.icon(
+              onPressed: () => showDialog(
+                  context: context,
+                  builder: (_) => const CreateNRenamePlaylistPopup()),
+              icon: const Icon(Icons.add_rounded),
+              label: Text('CreateNewPlaylist'.tr),
+            ),
+        ]),
+      ));
+    });
   }
 }
