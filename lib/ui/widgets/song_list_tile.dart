@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart' show MediaItem;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'motion.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:get/get.dart';
 
@@ -22,6 +23,7 @@ class SongListTile extends StatelessWidget with RemoveSongFromPlaylistMixin {
       this.playlist,
       this.isPlaylistOrAlbum = false,
       this.thumbReplacementWithIndex = false,
+      this.showFavorite = false,
       this.index});
   final Playlist? playlist;
   final MediaItem song;
@@ -30,6 +32,7 @@ class SongListTile extends StatelessWidget with RemoveSongFromPlaylistMixin {
 
   /// Valid for Album songs
   final bool thumbReplacementWithIndex;
+  final bool showFavorite;
   final int? index;
 
   @override
@@ -110,6 +113,7 @@ class SongListTile extends StatelessWidget with RemoveSongFromPlaylistMixin {
             ),
           ]),
           child: _ModernSongRow(
+            showFavorite: showFavorite,
             song: song,
             onTap: onTap,
             onMenu: () {
@@ -134,11 +138,15 @@ class SongListTile extends StatelessWidget with RemoveSongFromPlaylistMixin {
   }
 }
 
-/// Modern song row: cover with a play badge (or track number), bold title,
-/// "artist · length" subtitle and a menu button. The playing song is green.
+/// Album rows use track numbers in place of the cover.
 class _ModernSongRow extends StatelessWidget {
   const _ModernSongRow(
-      {required this.song, this.onTap, required this.onMenu, this.index});
+      {required this.song,
+      this.onTap,
+      required this.onMenu,
+      required this.showFavorite,
+      this.index});
+  final bool showFavorite;
   final MediaItem song;
   final VoidCallback? onTap;
   final VoidCallback onMenu;
@@ -157,91 +165,143 @@ class _ModernSongRow extends StatelessWidget {
     ].join(' · ');
 
     return PressScale(
-      scale: 0.98,
-      child: InkWell(
-      onTap: onTap,
-      onLongPress: onMenu,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Obx(() {
-          final isCurrent = playerController.currentSong.value?.id == song.id;
-          final loading = isCurrent &&
-              playerController.buttonState.value == PlayButtonState.loading;
-          const spinner = SizedBox.square(
-              dimension: 16,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: Colors.white));
-          return Row(
-            children: [
-              if (index != null)
-                SizedBox(
-                  width: 34,
-                  child: Center(
-                    child: loading
-                        ? spinner
-                        : isCurrent
-                            ? const Icon(Icons.equalizer_rounded,
-                                color: _accent, size: 20)
-                            : Text("$index",
-                                style: TextStyle(
-                                    color: fg.withOpacity(0.6),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500)),
-                  ),
-                )
-              else
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    ImageWidget(size: 50, song: song, borderRadius: BorderRadius.circular(10)),
-                    if (isCurrent) Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: .55),
-                        shape: BoxShape.circle,
+        scale: 0.98,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onMenu,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Obx(() {
+              final isCurrent =
+                  playerController.currentSong.value?.id == song.id;
+              final loading = isCurrent &&
+                  playerController.buttonState.value == PlayButtonState.loading;
+              const spinner = SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white));
+              return Row(
+                children: [
+                  if (index != null)
+                    SizedBox(
+                      width: 34,
+                      child: Center(
+                        child: loading
+                            ? spinner
+                            : isCurrent
+                                ? const Icon(Icons.equalizer_rounded,
+                                    color: _accent, size: 20)
+                                : Text("$index",
+                                    style: TextStyle(
+                                        color: fg.withOpacity(0.6),
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w500)),
                       ),
-                      child: loading
-                          ? const Center(child: spinner)
-                          : const Icon(Icons.equalizer_rounded, size: 18, color: Colors.white),
+                    )
+                  else
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        ImageWidget(
+                            size: 50,
+                            song: song,
+                            borderRadius: BorderRadius.circular(10)),
+                        if (isCurrent)
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .55),
+                              shape: BoxShape.circle,
+                            ),
+                            child: loading
+                                ? const Center(child: spinner)
+                                : const Icon(Icons.equalizer_rounded,
+                                    size: 18, color: Colors.white),
+                          ),
+                      ],
                     ),
-                  ],
-                ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(song.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: isCurrent ? _accent : fg,
-                            fontSize: 15.5,
-                            fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
-                            letterSpacing: -0.2)),
-                    const SizedBox(height: 3),
-                    Text(sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: fg.withOpacity(0.6), fontSize: 13)),
-                  ],
-                ),
-              ),
-              IconButton(
-                splashRadius: 20,
-                onPressed: onMenu,
-                icon: Icon(
-                  Icons.more_horiz_rounded,
-                  semanticLabel: 'More actions for ${song.title}',
-                  color: fg.withOpacity(0.6),
-                ),
-              ),
-            ],
-          );
-        }),
-      ),
-    ));
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: isCurrent ? _accent : fg,
+                                fontSize: 15.5,
+                                fontWeight: isCurrent
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                letterSpacing: -0.2)),
+                        const SizedBox(height: 3),
+                        Text(sub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: fg.withOpacity(0.6), fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  if (showFavorite)
+                    TrackFavorite(song: song, key: ValueKey(song.id)),
+                  IconButton(
+                    splashRadius: 20,
+                    onPressed: onMenu,
+                    icon: Icon(
+                      Icons.more_horiz_rounded,
+                      semanticLabel: 'More actions for ${song.title}',
+                      color: fg.withOpacity(0.6),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+        ));
   }
+}
+
+class TrackFavorite extends StatefulWidget {
+  const TrackFavorite({super.key, required this.song});
+  final MediaItem song;
+
+  @override
+  State<TrackFavorite> createState() => _TrackFavoriteState();
+}
+
+class _TrackFavoriteState extends State<TrackFavorite> {
+  late final favorites = Hive.openBox('LIBFAV');
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Box>(
+      future: favorites,
+      builder: (context, snapshot) {
+        final box = snapshot.data;
+        if (box == null || !box.isOpen) return const SizedBox(width: 44);
+        return ValueListenableBuilder<Box>(
+            valueListenable: box.listenable(keys: [widget.song.id]),
+            builder: (context, box, _) {
+              final saved = box.containsKey(widget.song.id);
+              return IconButton(
+                tooltip: 'favorites'.tr,
+                isSelected: saved,
+                onPressed: () => Get.find<PlayerController>()
+                    .toggleSongFavourite(widget.song),
+                icon: Icon(
+                    saved
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    size: 21,
+                    color: saved
+                        ? kAccent
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: .64)),
+              );
+            });
+      });
 }

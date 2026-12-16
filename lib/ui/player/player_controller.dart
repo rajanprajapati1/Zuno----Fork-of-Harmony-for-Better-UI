@@ -722,28 +722,31 @@ class PlayerController extends GetxController
   }
 
   Future<void> toggleFavourite() async {
-    final currMediaItem = currentSong.value!;
-    final box = await Hive.openBox("LIBFAV");
-    isCurrentSongFav.isFalse
-        ? box.put(currMediaItem.id, MediaItemBuilder.toJson(currMediaItem))
-        : box.delete(currMediaItem.id);
-    try {
-      final playlistController = Get.find<PlaylistScreenController>(
-          tag: const Key("LIBFAV").hashCode.toString());
-      isCurrentSongFav.isFalse
-          ? playlistController.addNRemoveItemsinList(currMediaItem,
-              action: 'add', index: 0)
-          : playlistController.addNRemoveItemsinList(currMediaItem,
-              action: 'remove');
+    final song = currentSong.value;
+    if (song != null) await toggleSongFavourite(song);
+  }
 
-      // ignore: empty_catches
-    } catch (e) {}
-    isCurrentSongFav.value = !isCurrentSongFav.value;
-    if (Get.find<SettingsScreenController>()
-            .autoDownloadFavoriteSongEnabled
-            .isTrue &&
-        isCurrentSongFav.isTrue) {
-      Get.find<Downloader>().download(currMediaItem, automatic: true);
+  Future<void> toggleSongFavourite(MediaItem song) async {
+    final box = await Hive.openBox("LIBFAV");
+    final add = !box.containsKey(song.id);
+    if (add) {
+      await box.put(song.id, MediaItemBuilder.toJson(song));
+    } else {
+      await box.delete(song.id);
+    }
+    if (currentSong.value?.id == song.id) isCurrentSongFav.value = add;
+    final tag = const Key("LIBFAV").hashCode.toString();
+    if (Get.isRegistered<PlaylistScreenController>(tag: tag)) {
+      final controller = Get.find<PlaylistScreenController>(tag: tag);
+      if (add) {
+        controller.addNRemoveItemsinList(song, action: 'add', index: 0);
+      } else {
+        controller.addNRemoveItemsinList(song, action: 'remove');
+      }
+    }
+    if (add && Get.find<SettingsScreenController>()
+        .autoDownloadFavoriteSongEnabled.isTrue) {
+      Get.find<Downloader>().download(song, automatic: true);
     }
   }
 

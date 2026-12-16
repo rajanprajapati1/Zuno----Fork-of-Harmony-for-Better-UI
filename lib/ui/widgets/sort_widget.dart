@@ -39,6 +39,7 @@ class SortWidget extends StatelessWidget {
     super.key,
     required this.tag,
     this.itemCountTitle = '',
+    this.featured = false,
     this.titleLeftPadding = 18,
     this.isAdditionalOperationRequired = true,
     this.requiredSortTypes = const <SortType>{SortType.Name},
@@ -61,6 +62,7 @@ class SortWidget extends StatelessWidget {
   /// unique identifier for each sortwidget
   final String tag;
   final String itemCountTitle;
+  final bool featured;
   final IconData? itemIcon;
   final bool isAdditionalOperationRequired;
   final double titleLeftPadding;
@@ -159,7 +161,7 @@ class SortWidget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Expanded(
+                    if (!featured) Expanded(
                       child: Padding(
                         padding: EdgeInsets.only(left: titleLeftPadding),
                         child: Text(
@@ -173,7 +175,16 @@ class SortWidget extends StatelessWidget {
                     ),
                     PopupMenuButton<SortType>(
                       tooltip: "Sort",
-                      icon: const Icon(Icons.sort_rounded, size: 22),
+                      icon: featured ? null : const Icon(Icons.sort_rounded, size: 22),
+                      child: !featured ? null : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: ShapeDecoration(shape: StadiumBorder(
+                          side: BorderSide(color: Theme.of(context).dividerColor))),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text('Sort', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                          SizedBox(width: 6), Icon(Icons.sort_rounded, size: 16),
+                        ]),
+                      ),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18)),
                       itemBuilder: (_) => [
@@ -202,6 +213,7 @@ class SortWidget extends StatelessWidget {
                       tooltip: "sortAscendNDescend".tr,
                       onPressed: () => controller.onAscendNDescend(onSort),
                     ),
+                    if (featured) const Spacer(),
                     if (isImportFeatureRequired)
                       _customIconButton(
                         icon: Icons.import_contacts,

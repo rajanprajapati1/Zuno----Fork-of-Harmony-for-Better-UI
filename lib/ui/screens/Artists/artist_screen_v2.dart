@@ -1,5 +1,5 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import '../../widgets/featured_header.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/collection_controls.dart';
 import 'package:zuno/ui/widgets/motion.dart';
@@ -12,6 +12,7 @@ import 'package:zuno/ui/widgets/content_list_widget_item.dart';
 import 'package:zuno/ui/widgets/image_widget.dart';
 import 'package:zuno/ui/widgets/now_playing_overlay.dart';
 import '../../widgets/music_page.dart';
+import '../../widgets/song_list_tile.dart';
 import '../../widgets/loader.dart';
 import '../../widgets/separate_tab_item_widget.dart';
 import '../../widgets/snackbar.dart';
@@ -64,116 +65,97 @@ class ArtistScreenBN extends StatelessWidget {
         }
 
         final subscribers = data['subscribers']?.toString();
-        return Stack(children: [
-          CustomScrollView(
-            physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics()),
-            slivers: [
-              SliverToBoxAdapter(
-                  child: SizedBox(height: CollectionBar.inset(context))),
-              if (songs.isNotEmpty || artist.radioId != null)
-                SliverToBoxAdapter(
-                    child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: CollectionPlayback(
-                      play: playAll, shuffle: () => playAll(shuffle: true)),
-                )),
-              if (songs.isNotEmpty) ...[
-                _Header("Popular",
-                    onSeeAll: () => _openSection(context, 1, "songs".tr)),
-                SliverList.builder(
-                  itemCount: songs.length.clamp(0, 5),
-                  itemBuilder: (context, i) => _PopularRow(
-                    index: i,
-                    song: songs[i],
-                    onTap: () => playerController.playPlayListSong(
-                        List<MediaItem>.from(songs), i,
-                        playfrom: PlaylingFrom(
-                            type: PlaylingFromType.ARTIST, name: artist.name)),
-                  ),
-                ),
-              ],
-              if (albums.isNotEmpty) ...[
-                _Header("albums".tr,
-                    onSeeAll: () => _openSection(context, 3, "albums".tr)),
-                _CardRow(items: albums),
-              ],
-              if (singles.isNotEmpty) ...[
-                _Header("singles".tr,
-                    onSeeAll: () => _openSection(context, 4, "singles".tr)),
-                _CardRow(items: singles),
-              ],
-              if (videos.isNotEmpty) ...[
-                _Header("videos".tr,
-                    onSeeAll: () => _openSection(context, 2, "videos".tr)),
-                _CardRow(items: videos),
-              ],
-              if (data['description'] != null) ...[
-                const _Header("About"),
-                SliverToBoxAdapter(
-                  child: _AboutCard(
-                      views: data['views'],
-                      description: data['description'].toString()),
-                ),
-              ],
-              const SliverToBoxAdapter(child: SizedBox(height: 200)),
-            ],
-          ),
-          CollectionBar(
-            artist.name,
-            art: heroUrl.isEmpty
-                ? ImageWidget(artist: artist, size: 40)
-                : ClipOval(
-                    child: CachedNetworkImage(
-                        imageUrl: heroUrl,
-                        width: 40,
-                        height: 40,
-                        memCacheWidth: 120,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) =>
-                            ImageWidget(artist: artist, size: 40))),
-            subtitle: subscribers == null || subscribers == '0'
-                ? null
-                : '$subscribers subscribers',
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Obx(() {
-                final add = con.isAddedToLibrary.isFalse;
-                return IconButton(
-                  tooltip: add ? "addToLibrary".tr : "removeFromLibrary".tr,
-                  color: kAccent,
-                  icon: Icon(
-                      add ? Icons.star_border_rounded : Icons.star_rounded),
-                  onPressed: () async {
-                    final ok = await con.addNremoveFromLibrary(add: add);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(snackbar(
-                        context,
-                        (ok
-                                ? add
-                                    ? 'artistBookmarkAddAlert'
-                                    : 'artistBookmarkRemoveAlert'
-                                : 'operationFailed')
-                            .tr,
-                        size: SanckBarSize.MEDIUM));
-                  },
-                );
-              }),
-              CollectionMenu([
-                if (artist.radioId != null)
-                  CollectionAction(
-                      Icons.sensors_rounded,
-                      'Radio',
-                      () => playerController.startRadio(null,
-                          playlistid: artist.radioId)),
-                CollectionAction(
-                    Icons.ios_share_rounded,
-                    'share'.tr,
-                    () => Share.share(
+        return CustomScrollView(
+          physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics()),
+          slivers: [
+            FeaturedHeader(
+              title: artist.name,
+              imageUrl: heroUrl.isEmpty ? artist.thumbnailUrl : heroUrl,
+              detail: data['description']?.toString().trim() ?? '',
+              meta: subscribers == null || subscribers == '0'
+                  ? 'Artist'
+                  : '$subscribers subscribers',
+              play: songs.isNotEmpty || artist.radioId != null ? playAll : null,
+              shuffle: songs.isEmpty ? null : () => playAll(shuffle: true),
+              actions: [
+                Obx(() {
+                  final add = con.isAddedToLibrary.isFalse;
+                  return IconButton(
+                    tooltip: add ? "addToLibrary".tr : "removeFromLibrary".tr,
+                    color: Colors.white,
+                    icon: Icon(add
+                        ? Icons.favorite_border_rounded
+                        : Icons.favorite_rounded),
+                    onPressed: () async {
+                      final ok = await con.addNremoveFromLibrary(add: add);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(snackbar(
+                          context,
+                          (ok
+                                  ? add
+                                      ? 'artistBookmarkAddAlert'
+                                      : 'artistBookmarkRemoveAlert'
+                                  : 'operationFailed')
+                              .tr,
+                          size: SanckBarSize.MEDIUM));
+                    },
+                  );
+                }),
+                IconButton(
+                    tooltip: 'share'.tr,
+                    icon: const Icon(Icons.ios_share_rounded),
+                    onPressed: () => Share.share(
                         'https://music.youtube.com/channel/${artist.browseId}')),
-              ]),
-            ]),
-          ),
-        ]);
+                if (artist.radioId != null)
+                  IconButton(
+                      tooltip: 'Radio',
+                      icon: const Icon(Icons.sensors_rounded),
+                      onPressed: () => playerController.startRadio(null,
+                          playlistid: artist.radioId)),
+              ],
+            ),
+            if (songs.isNotEmpty) ...[
+              _Header("Popular",
+                  onSeeAll: () => _openSection(context, 1, "songs".tr)),
+              SliverList.builder(
+                itemCount: songs.length.clamp(0, 5),
+                itemBuilder: (context, i) => _PopularRow(
+                  index: i,
+                  song: songs[i],
+                  onTap: () => playerController.playPlayListSong(
+                      List<MediaItem>.from(songs), i,
+                      playfrom: PlaylingFrom(
+                          type: PlaylingFromType.ARTIST, name: artist.name)),
+                ),
+              ),
+            ],
+            if (albums.isNotEmpty) ...[
+              _Header("albums".tr,
+                  onSeeAll: () => _openSection(context, 3, "albums".tr)),
+              _CardRow(items: albums),
+            ],
+            if (singles.isNotEmpty) ...[
+              _Header("singles".tr,
+                  onSeeAll: () => _openSection(context, 4, "singles".tr)),
+              _CardRow(items: singles),
+            ],
+            if (videos.isNotEmpty) ...[
+              _Header("videos".tr,
+                  onSeeAll: () => _openSection(context, 2, "videos".tr)),
+              _CardRow(items: videos),
+            ],
+            if (data['description'] != null) ...[
+              const _Header("About"),
+              SliverToBoxAdapter(
+                child: _AboutCard(
+                    views: data['views'],
+                    description: data['description'].toString()),
+              ),
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: 200)),
+          ],
+        );
       }),
     );
   }
@@ -313,6 +295,7 @@ class _PopularRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                TrackFavorite(song: song, key: ValueKey(song.id)),
                 IconButton(
                   icon: Icon(Icons.more_horiz_rounded,
                       color: fg.withOpacity(0.6)),

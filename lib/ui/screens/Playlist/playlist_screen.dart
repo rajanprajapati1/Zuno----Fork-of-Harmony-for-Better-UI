@@ -6,7 +6,6 @@ import '../../../models/playlist.dart';
 import '../../widgets/collection_controls.dart';
 import '../../widgets/collection_tracks.dart';
 import '../../widgets/create_playlist_dialog.dart';
-import '../../widgets/image_widget.dart';
 import '../../widgets/playlist_export_dialog.dart';
 import '../../widgets/snackbar.dart';
 import '../Library/library_controller.dart';
@@ -43,12 +42,11 @@ class PlaylistScreen extends StatelessWidget {
         title: playlist.title,
         playlist: playlist,
         description: builtIn ? null : playlist.description,
-        art: hasCover
-            ? ImageWidget(
-                playlist: playlist,
-                size: 40,
-                borderRadius: BorderRadius.circular(9))
-            : null,
+        coverUrl: builtIn
+            ? null
+            : hasCover
+                ? playlist.thumbnailUrl
+                : '',
         actions: [
           if (!builtIn && !cloud && id.isNotEmpty) ...[
             CollectionAction(
@@ -81,8 +79,8 @@ class PlaylistScreen extends StatelessWidget {
             }),
           ],
           if (cloud && !piped && c.isContentFetched.value)
-            CollectionAction(
-                add ? Icons.add_circle_outline : Icons.check_circle_outline,
+            CollectionAction.primary(
+                add ? Icons.favorite_border_rounded : Icons.favorite_rounded,
                 (add ? 'addToLibrary' : 'removeFromLibrary').tr, () async {
               final ok = await c.addNremoveFromLibrary(playlist, add: add);
               notify(ok
@@ -102,7 +100,8 @@ class PlaylistScreen extends StatelessWidget {
               Navigator.pop(context);
             }),
           if (cloud && id.isNotEmpty)
-            CollectionAction(Icons.ios_share_rounded, 'sharePlaylist'.tr, () {
+            CollectionAction.primary(
+                Icons.ios_share_rounded, 'sharePlaylist'.tr, () {
               final youtubeId = id.startsWith('VL') ? id.substring(2) : id;
               Share.share(piped
                   ? 'https://piped.video/playlist?list=$id'

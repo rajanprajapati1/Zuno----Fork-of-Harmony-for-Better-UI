@@ -132,7 +132,10 @@ class CollectionPlayback extends StatelessWidget {
 }
 
 class CollectionAction {
-  const CollectionAction(this.icon, this.label, this.run);
+  const CollectionAction(this.icon, this.label, this.run) : primary = false;
+  const CollectionAction.primary(this.icon, this.label, this.run)
+      : primary = true;
+  final bool primary;
   final IconData icon;
   final String label;
   final VoidCallback run;

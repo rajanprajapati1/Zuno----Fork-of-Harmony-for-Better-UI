@@ -6,6 +6,11 @@ import 'package:zuno/models/quick_picks.dart';
 import '../player/player_controller.dart';
 import '../utils/brand.dart';
 import 'image_widget.dart';
+import 'music_page.dart';
+import 'featured_header.dart';
+import 'song_list_tile.dart';
+import 'sort_widget.dart';
+import '../../utils/helper.dart';
 import 'now_playing_overlay.dart';
 import 'songinfo_bottom_sheet.dart';
 
@@ -43,10 +48,21 @@ class QuickPicksWidget extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(label == key ? content.title : label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: sectionFont(color: ink)),
+              child: InkWell(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) =>
+                        MusicPage(child: _SongCollection(content: content)))),
+                child: Row(children: [
+                  Flexible(
+                      child: Text(label == key ? content.title : label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: sectionFont(color: ink))),
+                  const SizedBox(width: 3),
+                  Icon(Icons.chevron_right_rounded,
+                      color: ink.withValues(alpha: .5), size: 21),
+                ]),
+              ),
             ),
             if (showPlayAll)
               OutlinedButton(
@@ -136,5 +152,67 @@ class QuickPicksWidget extends StatelessWidget {
         const SizedBox(height: 20),
       ],
     );
+  }
+}
+
+class _SongCollection extends StatefulWidget {
+  const _SongCollection({required this.content});
+  final QuickPicks content;
+
+  @override
+  State<_SongCollection> createState() => _SongCollectionState();
+}
+
+class _SongCollectionState extends State<_SongCollection> {
+  late final songs = List<MediaItem>.of(widget.content.songList);
+  final tag = UniqueKey().toString();
+
+  @override
+  void dispose() {
+    Get.delete<SortWidgetController>(tag: tag);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    void play(int index, {bool shuffle = false}) {
+      final queue = List<MediaItem>.of(songs);
+      if (shuffle) queue.shuffle();
+      Get.find<PlayerController>().playPlayListSong(queue, index);
+    }
+
+    return Scaffold(
+        body: CustomScrollView(slivers: [
+      FeaturedHeader(
+        title: widget.content.title,
+        imageUrl: widget.content.songList.first.artUri?.toString() ?? '',
+        meta: '${songs.length} ${"songs".tr}',
+        play: () => play(0),
+        shuffle: () => play(0, shuffle: true),
+      ),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(
+            14, 0, 14, 170 + MediaQuery.paddingOf(context).bottom),
+        sliver: SliverList.builder(
+          itemCount: songs.length + 1,
+          itemBuilder: (context, i) {
+            if (i == 0)
+              return SortWidget(
+                tag: tag,
+                screenController: this,
+                featured: true,
+                isAdditionalOperationRequired: false,
+                requiredSortTypes: buildSortTypeSet(false, true),
+                onSort: (type, ascending) =>
+                    setState(() => sortSongsNVideos(songs, type, ascending)),
+              );
+            return SongListTile(
+                song: songs[i - 1],
+                showFavorite: true,
+                onTap: () => play(i - 1));
+          },
+        ),
+      ),
+    ]));
   }
 }

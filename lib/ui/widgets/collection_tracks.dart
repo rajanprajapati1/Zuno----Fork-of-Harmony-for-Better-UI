@@ -8,6 +8,7 @@ import '../../models/playlist.dart';
 import '../../services/downloader.dart';
 import '../player/player_controller.dart';
 import 'collection_controls.dart';
+import 'featured_header.dart';
 import 'loader.dart';
 import 'snackbar.dart';
 import 'song_list_tile.dart';
@@ -22,14 +23,14 @@ class CollectionTracks extends StatelessWidget {
       required this.title,
       required this.actions,
       this.playlist,
-      this.art,
+      this.coverUrl,
       this.subtitle,
       this.description});
   final AdditionalOpeartionMixin controller;
   final String title;
   final String id;
   final Playlist? playlist;
-  final Widget? art;
+  final String? coverUrl;
   final String? subtitle;
   final String? description;
   final List<CollectionAction> actions;
@@ -69,8 +70,9 @@ class CollectionTracks extends StatelessWidget {
           title.toLowerCase(),
           subtitle?.toLowerCase()
         }.contains(detail.toLowerCase());
+        final featured = coverUrl != null && !searching;
         final menu = [
-          ...actions,
+          ...actions.where((action) => !featured || !action.primary),
           if (count > 0) ...[
             CollectionAction(Icons.playlist_add_rounded,
                 (album ? 'enqueueAlbumSongs' : 'enqueueSongs').tr, () async {
@@ -94,85 +96,130 @@ class CollectionTracks extends StatelessWidget {
           ],
         ];
         return Stack(children: [
-          ListView.builder(
-            physics: const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics()),
-            padding: EdgeInsets.fromLTRB(14, CollectionBar.inset(context), 14,
-                170 + MediaQuery.paddingOf(context).bottom),
-            itemCount: count == 0 ? 3 : count + 2,
-            itemBuilder: (context, i) {
-              if (i == 0) {
-                if (searching || count == 0) return const SizedBox.shrink();
-                return Column(children: [
-                  if (!redundant)
-                    Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
-                        child: Text(detail,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodyMedium)),
-                  CollectionPlayback(
-                      play: () => play(0),
-                      shuffle: () => play(0, shuffle: true)),
-                  GetX<Downloader>(builder: (d) {
-                    if (!d.playlistQueue.containsKey(id))
-                      return const SizedBox.shrink();
-                    return LinearProgressIndicator(
-                      value: d.currentPlaylistId.value == id
-                          ? (d.playlistDownloadingProgress.value / count)
-                              .clamp(0.0, 1.0)
-                          : null,
-                      color: Theme.of(context).colorScheme.primary,
-                    );
-                  }),
-                ]);
-              }
-              if (i == 1) {
-                if (loading) return const SizedBox.shrink();
-                return SortWidget(
-                  tag: id,
-                  screenController: c,
-                  isSearchFeatureRequired: true,
-                  isPlaylistRearrageFeatureRequired: local &&
-                      !const ['LIBRP', 'SongDownloads', 'SongsCache']
-                          .contains(id),
-                  isSongDeletetioFeatureRequired: local,
-                  itemCountTitle: '$count',
-                  itemIcon: Icons.music_note_rounded,
-                  titleLeftPadding: 4,
-                  requiredSortTypes: buildSortTypeSet(false, true),
-                  onSort: c.onSort,
-                  onSearch: c.onSearch,
-                  onSearchClose: c.onSearchClose,
-                  onSearchStart: c.onSearchStart,
-                  startAdditionalOperation: c.startAdditionalOperation,
-                  selectAll: c.selectAll,
-                  performAdditionalOperation: c.performAdditionalOperation,
-                  cancelAdditionalOperation: c.cancelAdditionalOperation,
-                );
-              }
-              if (count == 0) {
-                return SizedBox(
-                    height: 180,
-                    child: Center(
-                        child: loading
-                            ? const LoadingIndicator()
-                            : Text('emptyPlaylist'.tr)));
-              }
-              final index = i - 2;
-              return SongListTile(
-                  song: c.songList[index],
-                  onTap: () => play(index),
-                  isPlaylistOrAlbum: true,
-                  playlist: playlist,
-                  thumbReplacementWithIndex: album,
-                  index: album ? index + 1 : null);
-            },
-          ),
-          CollectionBar(title,
-              art: art,
-              subtitle: subtitle,
-              trailing: menu.isEmpty ? null : CollectionMenu(menu)),
+          CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics()),
+              slivers: [
+                if (featured)
+                  FeaturedHeader(
+                    title: title,
+                    imageUrl: coverUrl!.isNotEmpty
+                        ? coverUrl!
+                        : count > 0
+                            ? c.songList.first.artUri?.toString() ?? ''
+                            : '',
+                    detail: [
+                      if (subtitle?.isNotEmpty == true) subtitle!,
+                      if (!redundant) detail
+                    ].join(' · '),
+                    meta:
+                        '${album ? "Album" : "Playlist"}  ·  $count ${"songs".tr}',
+                    play: count == 0 ? null : () => play(0),
+                    shuffle: count == 0 ? null : () => play(0, shuffle: true),
+                    actions: [
+                      for (final action
+                          in actions.where((action) => action.primary))
+                        IconButton(
+                            tooltip: action.label,
+                            onPressed: action.run,
+                            icon: Icon(action.icon)),
+                      if (menu.isNotEmpty) CollectionMenu(menu),
+                    ],
+                  ),
+                SliverPadding(
+                    key: const ValueKey("tracks"),
+                    padding: EdgeInsets.fromLTRB(
+                        14,
+                        featured ? 0 : CollectionBar.inset(context),
+                        14,
+                        170 + MediaQuery.paddingOf(context).bottom),
+                    sliver: SliverList.builder(
+                      itemCount: count == 0 ? 3 : count + 2,
+                      itemBuilder: (context, i) {
+                        if (i == 0) {
+                          if (searching || count == 0)
+                            return const SizedBox.shrink();
+                          return Column(children: [
+                            if (!featured && !redundant)
+                              Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                                  child: Text(detail,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium)),
+                            if (!featured)
+                              CollectionPlayback(
+                                  play: () => play(0),
+                                  shuffle: () => play(0, shuffle: true)),
+                            GetX<Downloader>(builder: (d) {
+                              if (!d.playlistQueue.containsKey(id))
+                                return const SizedBox.shrink();
+                              return LinearProgressIndicator(
+                                value: d.currentPlaylistId.value == id
+                                    ? (d.playlistDownloadingProgress.value /
+                                            count)
+                                        .clamp(0.0, 1.0)
+                                    : null,
+                                color: Theme.of(context).colorScheme.primary,
+                              );
+                            }),
+                          ]);
+                        }
+                        if (i == 1) {
+                          if (loading) return const SizedBox.shrink();
+                          return SortWidget(
+                            tag: id,
+                            featured: featured,
+                            screenController: c,
+                            isSearchFeatureRequired: true,
+                            isPlaylistRearrageFeatureRequired: local &&
+                                !const ['LIBRP', 'SongDownloads', 'SongsCache']
+                                    .contains(id),
+                            isSongDeletetioFeatureRequired: local,
+                            itemCountTitle: '$count',
+                            itemIcon: Icons.music_note_rounded,
+                            titleLeftPadding: 4,
+                            requiredSortTypes: buildSortTypeSet(false, true),
+                            onSort: c.onSort,
+                            onSearch: c.onSearch,
+                            onSearchClose: c.onSearchClose,
+                            onSearchStart: c.onSearchStart,
+                            startAdditionalOperation:
+                                c.startAdditionalOperation,
+                            selectAll: c.selectAll,
+                            performAdditionalOperation:
+                                c.performAdditionalOperation,
+                            cancelAdditionalOperation:
+                                c.cancelAdditionalOperation,
+                          );
+                        }
+                        if (count == 0) {
+                          return SizedBox(
+                              height: 180,
+                              child: Center(
+                                  child: loading
+                                      ? const LoadingIndicator()
+                                      : Text('emptyPlaylist'.tr)));
+                        }
+                        final index = i - 2;
+                        return SongListTile(
+                            song: c.songList[index],
+                            onTap: () => play(index),
+                            isPlaylistOrAlbum: true,
+                            showFavorite: featured,
+                            playlist: playlist,
+                            thumbReplacementWithIndex: album,
+                            index: album ? index + 1 : null);
+                      },
+                    )),
+              ]),
+          if (!featured)
+            CollectionBar(title,
+                subtitle: subtitle,
+                trailing: menu.isEmpty ? null : CollectionMenu(menu)),
         ]);
       }),
     )));

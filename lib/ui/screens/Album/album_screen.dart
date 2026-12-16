@@ -4,7 +4,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../widgets/collection_controls.dart';
 import '../../widgets/collection_tracks.dart';
-import '../../widgets/image_widget.dart';
 import '../../widgets/snackbar.dart';
 import 'album_screen_controller.dart';
 
@@ -31,14 +30,11 @@ class AlbumScreen extends StatelessWidget {
         id: album.browseId,
         subtitle: subtitle,
         description: album.description,
-        art: album.thumbnailUrl.isEmpty
-            ? null
-            : ImageWidget(
-                album: album, size: 40, borderRadius: BorderRadius.circular(9)),
+        coverUrl: album.thumbnailUrl,
         actions: [
           if (c.isContentFetched.value)
-            CollectionAction(
-                add ? Icons.add_circle_outline : Icons.check_circle_outline,
+            CollectionAction.primary(
+                add ? Icons.favorite_border_rounded : Icons.favorite_rounded,
                 (add ? 'addToLibrary' : 'removeFromLibrary').tr, () async {
               final ok = await c.addNremoveFromLibrary(album, add: add);
               if (!context.mounted) return;
@@ -53,7 +49,7 @@ class AlbumScreen extends StatelessWidget {
                   size: SanckBarSize.MEDIUM));
             }),
           if (album.audioPlaylistId?.isNotEmpty == true)
-            CollectionAction(
+            CollectionAction.primary(
                 Icons.ios_share_rounded,
                 'shareAlbum'.tr,
                 () => Share.share(
