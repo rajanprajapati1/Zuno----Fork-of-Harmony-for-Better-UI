@@ -1,4 +1,5 @@
 import 'dart:ui';
+import '../../utils/brand.dart';
 
 import 'package:audio_video_progress_bar/audio_video_progress_bar.dart';
 import 'package:flutter/material.dart';
@@ -362,7 +363,7 @@ class _TitleRow extends StatelessWidget {
                   key: ValueKey(pc.isCurrentSongFav.isTrue),
                   size: 28,
                   color: pc.isCurrentSongFav.isTrue
-                      ? const Color(0xFFFF7595)
+                      ? kAccent
                       : Colors.white),
             ),
           ),
@@ -517,13 +518,13 @@ class _ModeButton extends StatelessWidget {
           children: [
             Icon(icon,
                 size: 26,
-                color: active ? const Color(0xFFFF7595) : Colors.white),
+                color: active ? kAccent : Colors.white),
             const SizedBox(height: 3),
             Container(
               width: 4,
               height: 4,
               decoration: BoxDecoration(
-                  color: active ? const Color(0xFFFF7595) : Colors.transparent,
+                  color: active ? kAccent : Colors.transparent,
                   shape: BoxShape.circle),
             ),
           ],
@@ -592,7 +593,7 @@ class _Actions extends StatelessWidget {
               icon: Icon(Icons.bedtime_outlined,
                   size: 21,
                   color: pc.isSleepTimerActive.value
-                      ? const Color(0xffff7595)
+                      ? kAccent
                       : Colors.white),
               onPressed: () => showModalBottomSheet(
                 constraints: const BoxConstraints(maxWidth: 500),

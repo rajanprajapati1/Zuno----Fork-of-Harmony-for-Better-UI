@@ -34,7 +34,7 @@ class MovieDetailActions extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               backgroundColor: movieAccent,
-              foregroundColor: movieInk,
+              foregroundColor: kInk,
               textStyle: const TextStyle(fontWeight: FontWeight.w700),
             ),
             icon: const Icon(Icons.play_arrow_rounded),

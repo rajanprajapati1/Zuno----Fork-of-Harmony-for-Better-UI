@@ -216,7 +216,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                       min: 0,
                       max: maxMs,
                       value: posMs,
-                      activeColor: const Color(0xFFFF0033),
+                      activeColor: kAccent,
                       inactiveColor: Colors.black12,
                       onChanged: (v) =>
                           _player?.seek(Duration(milliseconds: v.round())),

@@ -83,7 +83,7 @@ class ArtistScreenBN extends StatelessWidget {
                   final add = con.isAddedToLibrary.isFalse;
                   return IconButton(
                     tooltip: add ? "addToLibrary".tr : "removeFromLibrary".tr,
-                    color: Colors.white,
+                    color: add ? Colors.white : kAccent,
                     icon: Icon(add
                         ? Icons.favorite_border_rounded
                         : Icons.favorite_rounded),

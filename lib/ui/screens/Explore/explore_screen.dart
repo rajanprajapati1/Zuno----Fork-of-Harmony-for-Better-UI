@@ -261,7 +261,7 @@ class _TabChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: BoxDecoration(
             color: selected
-                ? activeColor.withValues(alpha: 0.2)
+                ? activeColor
                 : Theme.of(context).cardColor.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
@@ -276,7 +276,7 @@ class _TabChip extends StatelessWidget {
               Icon(icon,
                   size: 16,
                   color: selected
-                      ? activeColor
+                      ? kInk
                       : Theme.of(context).iconTheme.color),
               const SizedBox(width: 5),
               Flexible(
@@ -287,7 +287,7 @@ class _TabChip extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? activeColor : null,
+                    color: selected ? kInk : null,
                   ),
                 ),
               ),

@@ -64,7 +64,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
       data: ThemeData.light().copyWith(
         scaffoldBackgroundColor: Colors.white,
         colorScheme: const ColorScheme.light(
-          primary: kAccent,
+          primary: kAccent, onPrimary: kInk,
           secondary: kAccentDeep,
           surface: kGrouped,
         ),
@@ -151,7 +151,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: _selectedIndex == i
-                                ? kAccent
+                                ? kAccentDeep
                                 : kInk.withValues(alpha: 0.55),
                           ),
                         ),
@@ -719,7 +719,7 @@ class _GooglePodcastsExploreTabState extends State<_GooglePodcastsExploreTab> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: active ? kAccent : Colors.black54,
+                        color: active ? kAccentDeep : Colors.black54,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -847,7 +847,7 @@ class _VideosTabState extends State<_VideosTab> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : Colors.black87,
+                      color: active ? kInk : Colors.black87,
                     ),
                   ),
                 ),

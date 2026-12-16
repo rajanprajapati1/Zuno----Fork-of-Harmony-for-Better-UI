@@ -39,7 +39,7 @@ class _MovieDetailSectionsState extends State<MovieDetailSections> {
                 backgroundColor: movieSurface,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: section == current ? movieInk : kInk,
+                  color: kInk,
                 ),
                 side: const BorderSide(color: movieOutline),
                 onSelected: (_) => setState(() => _selection = section),
@@ -79,7 +79,7 @@ class MovieSourcePicker extends StatelessWidget {
             selectedColor: movieAccent,
             backgroundColor: movieSurface,
             labelStyle: TextStyle(
-              color: index == selectedIndex ? movieInk : kInk,
+              color: kInk,
             ),
             side: const BorderSide(color: movieOutline),
             onSelected: (_) => onSelected(index),

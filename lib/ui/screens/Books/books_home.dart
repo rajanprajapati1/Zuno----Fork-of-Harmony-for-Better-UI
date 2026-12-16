@@ -69,7 +69,7 @@ class _BooksHomeState extends State<BooksHome> {
       data: ThemeData.light().copyWith(
         scaffoldBackgroundColor: Colors.white,
         colorScheme: const ColorScheme.light(
-          primary: kAccent,
+          primary: kAccent, onPrimary: kInk,
           secondary: kAccentDeep,
           surface: kGrouped,
         ),

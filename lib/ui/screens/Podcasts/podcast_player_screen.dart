@@ -248,7 +248,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: active ? Colors.white : kInk,
+                        color: active ? kInk : kInk.withValues(alpha: .7),
                       ),
                     ),
                   ),
@@ -476,7 +476,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                           _playing
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
-                          color: Colors.white,
+                          color: kInk,
                           size: 36,
                         ),
                       ),
@@ -493,7 +493,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                         _liked
                             ? Icons.favorite_rounded
                             : Icons.favorite_border_rounded,
-                        color: _liked ? Colors.redAccent : Colors.black87,
+                        color: _liked ? kAccent : Colors.black87,
                         size: 24,
                       ),
                       onPressed: () => setState(() => _liked = !_liked),

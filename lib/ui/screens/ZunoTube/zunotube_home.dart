@@ -56,7 +56,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
       data: ThemeData.light().copyWith(
         scaffoldBackgroundColor: Colors.white,
         colorScheme: const ColorScheme.light(
-          primary: Color(0xFFFF0033),
+          primary: kAccent, onPrimary: kInk, onSecondary: kInk,
           secondary: kAccent,
           surface: kGrouped,
         ),
@@ -177,7 +177,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
             child: Row(
               children: [
                 const Icon(Icons.play_circle_filled_rounded,
-                    color: Color(0xFFFF0033), size: 30),
+                    color: kAccent, size: 30),
                 const SizedBox(width: 10),
                 Text('ZunoTube',
                     style: headerFont(size: 22, color: kInk)),
@@ -331,7 +331,7 @@ class _ZunoTubeFeedTabState extends State<_ZunoTubeFeedTab> {
           child: const Row(
             children: [
               Icon(Icons.play_circle_filled_rounded,
-                  color: Color(0xFFFF0033), size: 26),
+                  color: kAccent, size: 26),
               SizedBox(width: 8),
               Text(
                 'ZunoTube',
@@ -383,7 +383,7 @@ class _ZunoTubeFeedTabState extends State<_ZunoTubeFeedTab> {
         Expanded(
           child: _loading
               ? const Center(
-                  child: CircularProgressIndicator(color: Color(0xFFFF0033)))
+                  child: CircularProgressIndicator(color: kAccent))
               : RefreshIndicator(
                   onRefresh: () => _load(_selected),
                   child: ListView.builder(
@@ -457,7 +457,7 @@ class _ZunoTubeSearchTabState extends State<_ZunoTubeSearchTab> {
         Expanded(
           child: _loading
               ? const Center(
-                  child: CircularProgressIndicator(color: Color(0xFFFF0033)))
+                  child: CircularProgressIndicator(color: kAccent))
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
                   itemCount: _results.length,

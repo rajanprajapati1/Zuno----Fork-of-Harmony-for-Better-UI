@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import 'motion.dart';
+import '../utils/brand.dart';
 
 /// The cover and backdrop share the same cached, downsampled image.
 class FeaturedHeader extends StatelessWidget {
@@ -143,7 +144,7 @@ class FeaturedHeader extends StatelessWidget {
                 if (play != null)
                   PressScale(
                       child: Material(
-                    color: Colors.white,
+                    color: kAccent,
                     shape: const CircleBorder(),
                     child: IconButton(
                         color: Colors.black,

@@ -259,7 +259,7 @@ class ThemeController extends GetxController {
           cardColor: kGrouped,
           dividerColor: const Color(0x1F17171D),
           colorScheme: const ColorScheme.light(
-              primary: kAccent, secondary: kAccent, surface: Colors.white,
+              primary: kAccent, onPrimary: kInk, secondary: kAccent, onSecondary: kInk, surface: Colors.white,
               onSurface: kInk, surfaceContainerHigh: kGrouped),
           iconTheme: const IconThemeData(color: kInk),
           appBarTheme: const AppBarTheme(
@@ -268,6 +268,10 @@ class ThemeController extends GetxController {
             elevation: 0,
             systemOverlayStyle: SystemUiOverlayStyle.dark,
           ),
+          textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: kAccentDeep)),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(foregroundColor: kAccentDeep)),
           primaryColor: Colors.white,
           primaryColorLight: Colors.grey[300],
           progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -310,8 +314,8 @@ class ThemeController extends GetxController {
             thumbColor: Colors.grey[800],
           ),
           textSelectionTheme: TextSelectionThemeData(
-              cursorColor: kAccent,
-              selectionColor: const Color(0x33D91E49),
+              cursorColor: kAccentDeep,
+              selectionColor: kAccent.withValues(alpha: .38),
               selectionHandleColor: kAccent),
           dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
           inputDecorationTheme: const InputDecorationTheme(

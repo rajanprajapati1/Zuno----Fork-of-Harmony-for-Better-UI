@@ -40,28 +40,28 @@ const _modes = [
     chip: 'Films, series & live TV',
     image: 'assets/onboarding/movies.jpg',
     icon: Icons.movie_rounded,
-    accent: Color(0xFFE50914),
+    accent: kAccent,
   ),
   _Mode(
     id: 'books',
     label: 'Books',
     chip: 'E-books, classics & library',
     icon: Icons.menu_book_rounded,
-    accent: Color(0xFFF3C307),
+    accent: kAccent,
   ),
   _Mode(
     id: 'podcasts',
     label: 'Podcasts',
     chip: 'Shows, RSS & YouTube videos',
     icon: Icons.podcasts_rounded,
-    accent: Color(0xFF9B6BFF),
+    accent: kAccent,
   ),
   _Mode(
     id: 'zunotube',
     label: 'ZunoTube',
     chip: 'All YouTube videos & channels',
     icon: Icons.play_circle_filled_rounded,
-    accent: Color(0xFFFF0033),
+    accent: kAccent,
   ),
 ];
 
@@ -224,7 +224,7 @@ class _ModeCard extends StatelessWidget {
                     top: 14,
                     left: 14,
                     child: _RoundBadge(
-                        child: Icon(mode.icon, size: 18, color: Colors.white)),
+                        child: Icon(mode.icon, size: 18, color: selected ? kInk : Colors.white)),
                   ),
                   Positioned(
                     top: 14,

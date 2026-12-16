@@ -197,7 +197,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                             onPressed: _load,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: kAccent,
-                              foregroundColor: Colors.white,
+                              foregroundColor: kInk,
                             ),
                             child: const Text('Retry'),
                           ),
@@ -273,7 +273,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
                                               _goToChapter(_chapterIndex + 1),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: kAccent,
-                                            foregroundColor: Colors.white,
+                                            foregroundColor: kInk,
                                           ),
                                           icon: const Icon(
                                               Icons.chevron_right_rounded),

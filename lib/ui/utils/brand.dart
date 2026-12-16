@@ -3,10 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 const kInk = Color(0xFF18181C);
 const kGrouped = Color(0xFFF3F3F7);
-const kAccent = Color(0xFFD91E49);
+const kAccent = Color(0xFFD8EB00);
 
-/// Darker end for accent gradients.
-const kAccentDeep = Color(0xFFAE123B);
+/// High-contrast companion for text on white and pale lime surfaces.
+const kAccentDeep = Color(0xFF535C00);
 
 /// Surface for sheets such as the queue.
 const kSheetSurface = Color(0xFFFAFAFC);

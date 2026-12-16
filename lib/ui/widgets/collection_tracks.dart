@@ -8,6 +8,7 @@ import '../../models/playlist.dart';
 import '../../services/downloader.dart';
 import '../player/player_controller.dart';
 import 'collection_controls.dart';
+import '../utils/brand.dart';
 import 'featured_header.dart';
 import 'loader.dart';
 import 'snackbar.dart';
@@ -122,7 +123,10 @@ class CollectionTracks extends StatelessWidget {
                         IconButton(
                             tooltip: action.label,
                             onPressed: action.run,
-                            icon: Icon(action.icon)),
+                            icon: Icon(action.icon,
+                                color: action.icon == Icons.favorite_rounded
+                                    ? kAccent
+                                    : Colors.white)),
                       if (menu.isNotEmpty) CollectionMenu(menu),
                     ],
                   ),

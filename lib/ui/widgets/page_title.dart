@@ -67,7 +67,7 @@ class SquareChip extends StatelessWidget {
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
             color: selected
-                ? Colors.white
+                ? kInk
                 : Theme.of(context).colorScheme.onSurface,
           ),
         ),

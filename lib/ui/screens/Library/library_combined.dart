@@ -44,8 +44,7 @@ class CombinedLibrary extends StatelessWidget {
                     : const SizedBox.shrink()),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                      backgroundColor: kAccent.withValues(alpha: .09),
-                      foregroundColor: kAccent),
+                      backgroundColor: kAccent, foregroundColor: kInk),
                   tooltip: "CreateNewPlaylist".tr,
                   icon: const Icon(Icons.add_rounded, size: 24),
                   onPressed: () => showDialog(
@@ -208,9 +207,6 @@ class _LibraryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ink = scheme.onSurface;
-    final accent = scheme.brightness == Brightness.dark
-        ? const Color(0xFFFF6985)
-        : kAccent;
     return PressScale(
         scale: .985,
         child: InkWell(
@@ -220,8 +216,11 @@ class _LibraryRow extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(children: [
-                Icon(icon, size: 24, color: accent),
-                const SizedBox(width: 14),
+                CircleAvatar(
+                    radius: 15,
+                    backgroundColor: kAccent,
+                    child: Icon(icon, size: 19, color: kInk)),
+                const SizedBox(width: 10),
                 Expanded(
                     child: Text(label,
                         style: TextStyle(

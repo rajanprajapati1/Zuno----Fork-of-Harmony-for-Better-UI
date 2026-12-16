@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../utils/brand.dart';
 
 import 'package:custom_refresh_indicator/custom_refresh_indicator.dart';
 import 'package:flutter/material.dart';
@@ -174,7 +175,7 @@ class _PanelTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = selected == true;
-    final foreground = isActive ? Theme.of(context).colorScheme.primary : Colors.black87;
+    const foreground = kInk;
     return Semantics(
       selected: selected,
       child: TextButton(
@@ -184,7 +185,7 @@ class _PanelTile extends StatelessWidget {
           shape: const RoundedRectangleBorder(),
           foregroundColor: foreground,
           backgroundColor:
-              isActive ? const Color(0x10D91E49) : Colors.transparent,
+              isActive ? kAccent : Colors.transparent,
           textStyle: TextStyle(
             fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
           ),

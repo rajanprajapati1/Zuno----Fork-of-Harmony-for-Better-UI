@@ -398,8 +398,9 @@ class _HomeHeader extends StatelessWidget {
         IconButton(
           tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
           onPressed: ZunoSyncDrawerScope.maybeOf(context)?.open,
-          icon: const Icon(Icons.account_circle_rounded,
-              size: 30, color: kAccent),
+          icon: const CircleAvatar(
+              radius: 15, backgroundColor: kAccent,
+              child: Icon(Icons.person_rounded, size: 21, color: kInk)),
         ),
       ]),
     );

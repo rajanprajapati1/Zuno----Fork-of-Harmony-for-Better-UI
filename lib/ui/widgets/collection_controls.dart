@@ -97,9 +97,6 @@ class CollectionPlayback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFFF8299)
-        : kAccent;
     Widget button(IconData icon, String label, VoidCallback action) => Expanded(
           child: PressScale(
               child: FrostedSurface(
@@ -108,7 +105,8 @@ class CollectionPlayback extends StatelessWidget {
             child: TextButton.icon(
               onPressed: action,
               style: TextButton.styleFrom(
-                foregroundColor: accent,
+                backgroundColor: kAccent,
+                foregroundColor: kInk,
                 minimumSize: const Size(0, 48),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(17)),

@@ -164,7 +164,7 @@ class _Shortcut extends StatelessWidget {
                   left: 0,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                        color: kInk,
+                        color: kAccent,
                         borderRadius:
                             BorderRadius.horizontal(right: Radius.circular(4))),
                     child: SizedBox(width: 4, height: 26),
@@ -182,7 +182,7 @@ class _Shortcut extends StatelessWidget {
                       child: SizedBox.square(
                           dimension: 48,
                           child: Icon(icon,
-                              color: active ? Colors.white : kInk, size: 23)),
+                              color: active ? kAccent : kInk, size: 23)),
                     ),
                   )),
             ),

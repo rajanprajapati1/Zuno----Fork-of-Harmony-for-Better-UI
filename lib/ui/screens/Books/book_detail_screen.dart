@@ -178,7 +178,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: kAccent,
-                            foregroundColor: Colors.white,
+                            foregroundColor: kInk,
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -499,7 +499,7 @@ class _MetaChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: accent ? kAccent : Colors.black87,
+          color: accent ? kAccentDeep : Colors.black87,
         ),
       ),
     );

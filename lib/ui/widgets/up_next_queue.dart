@@ -90,7 +90,7 @@ class _RemoveBackground extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         decoration: BoxDecoration(
-          color: kAccentDeep,
+          color: const Color(0xFFB3133C),
           borderRadius: BorderRadius.circular(18),
         ),
         alignment: alignment,
@@ -175,9 +175,8 @@ class _QueueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final song = pc.currentQueue[index];
     final ink = Theme.of(context).colorScheme.onSurface;
-    final accent = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFFF8299)
-        : kAccentDeep;
+    final accent =
+        Theme.of(context).brightness == Brightness.dark ? kAccent : kAccentDeep;
     return PressScale(
         scale: 0.98,
         child: InkWell(
@@ -203,7 +202,7 @@ class _QueueRow extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(
               color: isCurrent
-                  ? accent.withValues(alpha: .11)
+                  ? kAccent.withValues(alpha: .23)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(18),
             ),
@@ -302,14 +301,14 @@ class _PlayPauseDot extends StatelessWidget {
                           key: ValueKey("l"),
                           dimension: 18,
                           strokeWidth: 2.5,
-                          color: Colors.white)
+                          color: kInk)
                       : Icon(
                           state == PlayButtonState.playing
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
                           key: ValueKey(state),
                           size: 24,
-                          color: Colors.white),
+                          color: kInk),
                 ),
               ),
             ),
@@ -417,8 +416,7 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        active ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final color = active ? kInk : Theme.of(context).colorScheme.onSurface;
     return Material(
       color: active ? kAccent : Colors.transparent,
       borderRadius: BorderRadius.circular(28),

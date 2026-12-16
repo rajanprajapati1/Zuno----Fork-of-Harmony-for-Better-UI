@@ -153,7 +153,7 @@ class _MusicDockState extends State<MusicDock> {
     const names = ['home', 'search', 'library', 'favourites'];
     const labels = ['home', 'search', 'library', 'favorites'];
     final selected = widget.selected == index;
-    final ink = selected ? kAccent : const Color(0xff18181c);
+    const ink = kInk;
     return Semantics(
       selected: selected,
       button: true,
@@ -166,7 +166,7 @@ class _MusicDockState extends State<MusicDock> {
             margin: const EdgeInsets.all(4),
             decoration: ShapeDecoration(
               shape: const StadiumBorder(),
-              color: selected ? const Color(0x19a42048) : Colors.transparent,
+              color: selected ? kAccent : Colors.transparent,
             ),
             child:
                 Column(mainAxisAlignment: MainAxisAlignment.center, children: [

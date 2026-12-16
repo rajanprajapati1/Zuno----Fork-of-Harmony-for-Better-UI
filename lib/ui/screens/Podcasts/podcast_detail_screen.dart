@@ -139,7 +139,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                       backgroundColor: sub
                           ? kAccent.withValues(alpha: 0.16)
                           : Colors.transparent,
-                      foregroundColor: sub ? kAccent : Colors.white,
+                      foregroundColor: sub ? kAccentDeep : kInk,
                       side: BorderSide(
                         color: sub
                             ? kAccent.withValues(alpha: 0.5)

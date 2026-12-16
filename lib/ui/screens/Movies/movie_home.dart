@@ -135,7 +135,7 @@ class _MovieHomeState extends State<MovieHome> {
         scaffoldBackgroundColor: movieBackground,
         colorScheme: const ColorScheme.light(
           primary: movieAccent,
-          onPrimary: movieInk,
+          onPrimary: kInk,
           secondary: movieAccentDeep,
           onSecondary: movieInk,
           surface: movieSurface,

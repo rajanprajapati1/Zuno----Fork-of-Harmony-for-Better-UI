@@ -324,7 +324,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 label,
                 style: GoogleFonts.plusJakartaSans(
                   color: isSelected
-                      ? movieInk
+                      ? kInk
                       : kInk.withValues(alpha: 0.65),
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

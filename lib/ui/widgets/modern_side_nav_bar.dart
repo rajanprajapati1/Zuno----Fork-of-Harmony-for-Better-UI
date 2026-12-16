@@ -88,7 +88,7 @@ class ModernSideNavBar extends StatelessWidget {
               color: isSelected && isDark
                   ? Colors.white.withValues(alpha: 0.08)
                   : isSelected
-                      ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                      ? theme.colorScheme.primary
                       : Colors.transparent,
             ),
             child: Text(
@@ -98,7 +98,7 @@ class ModernSideNavBar extends StatelessWidget {
                 fontFamily: 'Inter',
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                 color: isSelected
-                    ? (isDark ? Colors.white : theme.colorScheme.primary)
+                    ? (isDark ? Colors.white : theme.colorScheme.onPrimary)
                     : Colors.grey[isDark ? 500 : 700],
                 letterSpacing: -0.4,
               ),

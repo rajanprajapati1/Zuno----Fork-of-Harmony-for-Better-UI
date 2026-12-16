@@ -152,12 +152,12 @@ class _ModernSongRow extends StatelessWidget {
   final VoidCallback onMenu;
   final int? index;
 
-  static const _accent = kAccent;
-
   @override
   Widget build(BuildContext context) {
     final playerController = Get.find<PlayerController>();
     final fg = Theme.of(context).textTheme.titleMedium?.color ?? Colors.white;
+    final accent =
+        Theme.of(context).brightness == Brightness.dark ? kAccent : kAccentDeep;
     final length = song.extras?['length'];
     final sub = [
       if ((song.artist ?? '').isNotEmpty) song.artist!,
@@ -189,8 +189,8 @@ class _ModernSongRow extends StatelessWidget {
                         child: loading
                             ? spinner
                             : isCurrent
-                                ? const Icon(Icons.equalizer_rounded,
-                                    color: _accent, size: 20)
+                                ? Icon(Icons.equalizer_rounded,
+                                    color: accent, size: 20)
                                 : Text("$index",
                                     style: TextStyle(
                                         color: fg.withOpacity(0.6),
@@ -216,7 +216,7 @@ class _ModernSongRow extends StatelessWidget {
                             ),
                             child: loading
                                 ? const Center(child: spinner)
-                                : const Icon(Icons.equalizer_rounded,
+                                : Icon(Icons.equalizer_rounded,
                                     size: 18, color: Colors.white),
                           ),
                       ],
@@ -230,7 +230,7 @@ class _ModernSongRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                color: isCurrent ? _accent : fg,
+                                color: isCurrent ? accent : fg,
                                 fontSize: 15.5,
                                 fontWeight: isCurrent
                                     ? FontWeight.w600
