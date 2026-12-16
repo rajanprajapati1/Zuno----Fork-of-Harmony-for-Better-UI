@@ -87,6 +87,7 @@ dependencies:
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
   xml: ^6.5.0
+  liquid_glass_widgets: ^1.30.0
 dev_dependencies:
 
   # The "flutter_lints" package below contains a set of recommended lints to
@@ -103,13 +104,14 @@ dev_dependencies:
 # Source images live in assets/launcher/ (generated from the Zuno logo):
 #   icon_square.png     full-bleed, used where the OS applies its own mask
 #   icon_rounded.png    rounded corners, used where no mask is applied
-#   icon_monochrome.png white Z on transparent, Android 13+ themed icons
+#   icon_foreground.png lime mark on transparent for adaptive Android icons
+#   icon_monochrome.png white mark on transparent, Android 13+ themed icons
 flutter_launcher_icons:
   android: true
   image_path_android: "assets/launcher/icon_rounded.png"
-  adaptive_icon_background: "#141416"
-  adaptive_icon_foreground: "assets/launcher/icon_rounded.png"
-  adaptive_icon_foreground_inset: 8
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/launcher/icon_foreground.png"
+  adaptive_icon_foreground_inset: 17
   adaptive_icon_monochrome: "assets/launcher/icon_monochrome.png"
   ios: true
   image_path_ios: "assets/launcher/icon_square.png"
@@ -140,6 +142,7 @@ flutter:
     - assets/
     - assets/certs/
     - assets/icons/
+    - assets/launcher/icon_rounded.png
     - assets/onboarding/
   #   - images/a_dot_ham.jpeg
   # An image asset can refer to one or more resolution-specific "variants", see

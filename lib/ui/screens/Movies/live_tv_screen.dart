@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -129,10 +130,10 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF18181C),
+                  color: kGrouped,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.10),
+                    color: kInk.withValues(alpha: 0.10),
                   ),
                 ),
                 child: TextField(
@@ -140,7 +141,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                   onChanged: _filterChannels,
                   cursorColor: movieAccent,
                   style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
+                    color: kInk,
                     fontSize: 14.5,
                   ),
                   decoration: InputDecoration(
@@ -148,11 +149,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                         ? 'Search sports channels…'
                         : 'Search live channels…',
                     hintStyle: GoogleFonts.plusJakartaSans(
-                      color: Colors.white.withValues(alpha: 0.42),
+                      color: kInk.withValues(alpha: 0.42),
                     ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: Colors.white.withValues(alpha: 0.55),
+                      color: kInk.withValues(alpha: 0.55),
                       size: 20,
                     ),
                     suffixIcon: _searchController.text.isNotEmpty
@@ -163,7 +164,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                             },
                             icon: Icon(
                               Icons.close_rounded,
-                              color: Colors.white.withValues(alpha: 0.55),
+                              color: kInk.withValues(alpha: 0.55),
                               size: 18,
                             ),
                           )
@@ -233,7 +234,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                           Text(
                             'LIVE',
                             style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
+                              color: kInk,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.8,
@@ -246,7 +247,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                     Text(
                       '${_filteredChannels.length} channels',
                       style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white.withValues(alpha: 0.6),
+                        color: kInk.withValues(alpha: 0.6),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -268,7 +269,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                                 ? 'No sports channels found'
                                 : 'No channels found',
                             style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white.withValues(alpha: 0.5),
+                              color: kInk.withValues(alpha: 0.5),
                               fontSize: 15,
                             ),
                           ),
@@ -315,7 +316,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
               border: Border.all(
                 color: isSelected
                     ? movieAccent
-                    : Colors.white.withValues(alpha: 0.1),
+                    : kInk.withValues(alpha: 0.1),
               ),
             ),
             child: Center(
@@ -324,7 +325,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 style: GoogleFonts.plusJakartaSans(
                   color: isSelected
                       ? movieInk
-                      : Colors.white.withValues(alpha: 0.65),
+                      : kInk.withValues(alpha: 0.65),
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -355,11 +356,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF1A1A20), Color(0xFF111115)],
+              colors: [kGrouped, Colors.white],
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.09),
+              color: kInk.withValues(alpha: 0.09),
             ),
           ),
           child: Stack(
@@ -408,7 +409,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white,
+                        color: kInk,
                         fontSize: 12.5,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
@@ -420,7 +421,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
-                        color: Colors.white.withValues(alpha: 0.45),
+                        color: kInk.withValues(alpha: 0.45),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w500,
                       ),

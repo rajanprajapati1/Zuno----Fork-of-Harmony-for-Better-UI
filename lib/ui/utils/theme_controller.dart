@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
 import 'package:palette_generator/palette_generator.dart';
 import 'package:zuno/utils/helper.dart';
+import 'brand.dart';
 
 class ThemeController extends GetxController {
   final primaryColor = Colors.deepPurple[400].obs;
@@ -25,7 +26,7 @@ class ThemeController extends GetxController {
         Color(Hive.box('AppPrefs').get("themePrimaryColor") ?? 4278199603);
 
     changeThemeModeType(
-        ThemeType.values[Hive.box('AppPrefs').get("themeModeType") ?? 0]);
+        ThemeType.values[Hive.box('AppPrefs').get("themeModeType") ?? ThemeType.light.index]);
 
     _listenSystemBrightness();
 
@@ -37,7 +38,7 @@ class ThemeController extends GetxController {
     platformDispatcher.onPlatformBrightnessChanged = () {
       systemBrightness = platformDispatcher.platformBrightness;
       changeThemeModeType(
-          ThemeType.values[Hive.box('AppPrefs').get("themeModeType")],
+          ThemeType.values[Hive.box('AppPrefs').get("themeModeType") ?? ThemeType.light.index],
           sysCall: true);
     };
   }
@@ -121,13 +122,13 @@ class ThemeController extends GetxController {
               modalBarrierColor: primarySwatch[400]),
           textTheme: TextTheme(
             titleLarge: const TextStyle(
-                fontSize: 23, fontWeight: FontWeight.bold, color: Colors.white),
+                fontSize: 23, fontWeight: FontWeight.w600, color: Colors.white),
             titleMedium: const TextStyle(
                 fontWeight: FontWeight.bold, color: Colors.white),
             titleSmall: TextStyle(color: primarySwatch[100]),
             bodyMedium: TextStyle(color: primarySwatch[100]),
             labelMedium: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 23,
                 color: textColor ?? primarySwatch[50]),
             labelSmall: TextStyle(
@@ -193,14 +194,14 @@ class ThemeController extends GetxController {
           textTheme: const TextTheme(
               titleLarge: TextStyle(
                 fontSize: 23,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
               titleMedium: TextStyle(
                 fontWeight: FontWeight.bold,
               ),
               titleSmall: TextStyle(),
               labelMedium: TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 23,
               ),
               labelSmall: TextStyle(
@@ -254,11 +255,19 @@ class ThemeController extends GetxController {
           useMaterial3: false,
           brightness: Brightness.light,
           canvasColor: Colors.white,
-          colorScheme: ColorScheme.fromSwatch(
-              accentColor: Colors.grey[400],
-              backgroundColor: Colors.white,
-              cardColor: Colors.white,
-              brightness: Brightness.light),
+          scaffoldBackgroundColor: Colors.white,
+          cardColor: kGrouped,
+          dividerColor: const Color(0x1F17171D),
+          colorScheme: const ColorScheme.light(
+              primary: kAccent, secondary: kAccent, surface: Colors.white,
+              onSurface: kInk, surfaceContainerHigh: kGrouped),
+          iconTheme: const IconThemeData(color: kInk),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Colors.white,
+            foregroundColor: kInk,
+            elevation: 0,
+            systemOverlayStyle: SystemUiOverlayStyle.dark,
+          ),
           primaryColor: Colors.white,
           primaryColorLight: Colors.grey[300],
           progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -266,14 +275,14 @@ class ThemeController extends GetxController {
           textTheme: TextTheme(
               titleLarge: const TextStyle(
                 fontSize: 23,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
               titleMedium: const TextStyle(
                 fontWeight: FontWeight.bold,
               ),
               titleSmall: const TextStyle(),
               labelMedium: const TextStyle(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 fontSize: 23,
               ),
               labelSmall: const TextStyle(
@@ -290,7 +299,7 @@ class ThemeController extends GetxController {
               unselectedLabelTextStyle: TextStyle(
                   color: Colors.grey[800], fontWeight: FontWeight.bold)),
           bottomSheetTheme: const BottomSheetThemeData(
-              backgroundColor: Colors.white, modalBarrierColor: Colors.white),
+              backgroundColor: Colors.white, modalBarrierColor: Colors.black38),
           sliderTheme: SliderThemeData(
             //base bar color
             inactiveTrackColor: Colors.black38,
@@ -301,10 +310,10 @@ class ThemeController extends GetxController {
             thumbColor: Colors.grey[800],
           ),
           textSelectionTheme: TextSelectionThemeData(
-              cursorColor: Colors.grey[400],
-              selectionColor: Colors.grey[400],
-              selectionHandleColor: Colors.grey[400]),
-          dialogTheme: const DialogThemeData(backgroundColor: Color(0xFFEEEEEE)),
+              cursorColor: kAccent,
+              selectionColor: const Color(0x33D91E49),
+              selectionHandleColor: kAccent),
+          dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
           inputDecorationTheme: const InputDecorationTheme(
               focusColor: Colors.black,
               focusedBorder: UnderlineInputBorder(

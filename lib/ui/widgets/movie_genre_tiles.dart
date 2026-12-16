@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/ui/widgets/motion.dart';
@@ -112,7 +113,7 @@ class _GenreTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: selected ? movieInk : Colors.white,
+                      color: selected ? movieInk : kInk,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       height: 1.1,

@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -127,7 +128,7 @@ class _TvShowDiscoverScreenState extends State<TvShowDiscoverScreen> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(movieTileRadius),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: kInk.withValues(alpha: 0.08),
                       ),
                     ),
                     child: ClipRRect(
@@ -146,13 +147,13 @@ class _TvShowDiscoverScreenState extends State<TvShowDiscoverScreen> {
                                     errorWidget: (_, __, ___) => Container(
                                       color: movieSurface,
                                       child: const Icon(Icons.tv_rounded,
-                                          color: Colors.white24, size: 36),
+                                          color: Colors.black26, size: 36),
                                     ),
                                   )
                                 : Container(
                                     color: movieSurface,
                                     child: const Icon(Icons.tv_rounded,
-                                        color: Colors.white24, size: 36),
+                                        color: Colors.black26, size: 36),
                                   ),
                             if (show.voteAverage > 0)
                               Positioned(
@@ -200,7 +201,7 @@ class _TvShowDiscoverScreenState extends State<TvShowDiscoverScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
+                    color: kInk,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
@@ -214,7 +215,7 @@ class _TvShowDiscoverScreenState extends State<TvShowDiscoverScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
-                      color: Colors.white.withValues(alpha: 0.5),
+                      color: kInk.withValues(alpha: 0.5),
                     ),
                   ),
               ],

@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
@@ -119,8 +120,8 @@ class _FeaturedCarouselState extends State<FeaturedCarousel> {
                           width: _selected == index ? 20 : 6,
                           decoration: BoxDecoration(
                             color: _selected == index
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.35),
+                                ? kInk
+                                : kInk.withValues(alpha: 0.35),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -266,9 +267,9 @@ class FeaturedScreening extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0x88090909),
+                Color(0xCCFFFFFF),
                 Colors.transparent,
-                Color(0xB8090909),
+                Color(0xE0FFFFFF),
                 movieBackground,
               ],
               stops: [0.0, 0.25, 0.71, 1.0],
@@ -286,7 +287,7 @@ class FeaturedScreening extends StatelessWidget {
         Text(
           badge,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.88),
+            color: kInk.withValues(alpha: 0.88),
             fontWeight: FontWeight.w800,
             fontSize: 11,
             letterSpacing: 1.4,
@@ -328,7 +329,7 @@ class FeaturedScreening extends StatelessWidget {
               Text(
                 year,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.78),
+                  color: kInk.withValues(alpha: 0.78),
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -343,7 +344,7 @@ class FeaturedScreening extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.78),
+              color: kInk.withValues(alpha: 0.78),
               fontSize: 13,
               height: 1.38,
             ),

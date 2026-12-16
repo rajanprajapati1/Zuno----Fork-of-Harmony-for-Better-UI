@@ -26,7 +26,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
   EpubBookData? _data;
   int _chapterIndex = 0;
   double _fontSize = 17.5;
-  _ReaderTheme _theme = _ReaderTheme.dark;
+  _ReaderTheme _theme = _ReaderTheme.light;
   bool _showControls = true;
 
   @override
@@ -119,7 +119,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
 
     return Theme(
       data: _theme == _ReaderTheme.dark
-          ? ThemeData.dark()
+          ? ThemeData.light()
           : ThemeData.light(),
       child: Scaffold(
         backgroundColor: _bgColor,
@@ -311,7 +311,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
             leading: Text(
               '${idx + 1}',
               style: TextStyle(
-                color: active ? kAccent : Colors.white54,
+                color: active ? kAccent : Colors.black54,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -320,7 +320,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: active ? kAccent : Colors.white,
+                color: active ? kAccent : kInk,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -351,7 +351,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
               const Text(
                 'Reading Theme',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: kInk,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
                 ),
@@ -397,7 +397,7 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
               Text(
                 'Font Size (${_fontSize.round()} px)',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: kInk,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
                 ),
@@ -448,7 +448,7 @@ class _ThemeChip extends StatelessWidget {
             color: bg,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? kAccent : Colors.white24,
+              color: selected ? kAccent : Colors.black26,
               width: selected ? 2 : 1,
             ),
           ),

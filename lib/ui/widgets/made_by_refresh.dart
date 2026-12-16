@@ -114,9 +114,9 @@ class _MadeByRefreshState extends State<MadeByRefresh> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF333333), Color(0xFF161616)],
+          colors: [Colors.white, Color(0xFFF3F3F7)],
         ),
-        border: Border(bottom: BorderSide(color: Colors.white24)),
+        border: Border(bottom: BorderSide(color: Colors.black12)),
       ),
       child: Padding(
         padding: EdgeInsets.only(top: topInset),
@@ -131,7 +131,7 @@ class _MadeByRefreshState extends State<MadeByRefresh> {
                 onPressed: () => _selectMode(isMovies: false),
               ),
             ),
-            const VerticalDivider(width: 1, color: Colors.white24),
+            const VerticalDivider(width: 1, color: Colors.black12),
             Expanded(
               child: _PanelTile(
                 label: 'Movies',
@@ -140,7 +140,7 @@ class _MadeByRefreshState extends State<MadeByRefresh> {
                 onPressed: () => _selectMode(isMovies: true),
               ),
             ),
-            const VerticalDivider(width: 1, color: Colors.white24),
+            const VerticalDivider(width: 1, color: Colors.black12),
             Expanded(
               child: _PanelTile(
                 label: 'Settings',
@@ -174,7 +174,7 @@ class _PanelTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isActive = selected == true;
-    final foreground = isActive ? Colors.white : Colors.white70;
+    final foreground = isActive ? Theme.of(context).colorScheme.primary : Colors.black87;
     return Semantics(
       selected: selected,
       child: TextButton(
@@ -184,7 +184,7 @@ class _PanelTile extends StatelessWidget {
           shape: const RoundedRectangleBorder(),
           foregroundColor: foreground,
           backgroundColor:
-              isActive ? const Color(0x30FFFFFF) : Colors.transparent,
+              isActive ? const Color(0x10D91E49) : Colors.transparent,
           textStyle: TextStyle(
             fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
           ),

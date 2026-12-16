@@ -12,13 +12,13 @@ import 'package:zuno/ui/widgets/content_list_widget_item.dart';
 import 'package:zuno/ui/widgets/image_widget.dart';
 import 'package:zuno/ui/widgets/now_playing_overlay.dart';
 import '../../navigator.dart';
+import '../../widgets/music_page.dart';
 import '../../widgets/loader.dart';
 import '../../widgets/separate_tab_item_widget.dart';
 import '../../widgets/snackbar.dart';
 import '../../widgets/songinfo_bottom_sheet.dart';
 import 'artist_screen_controller.dart';
 import '../../utils/brand.dart';
-
 
 /// Spotify-style artist page: full-width photo with the name on it, follow /
 /// shuffle / play actions, numbered "Popular" songs, album and single rows,
@@ -66,8 +66,8 @@ class ArtistScreenBN extends StatelessWidget {
           final list = List<MediaItem>.from(songs);
           if (shuffle) list.shuffle();
           playerController.playPlayListSong(list, 0,
-              playfrom:
-                  PlaylingFrom(type: PlaylingFromType.ARTIST, name: artist.name));
+              playfrom: PlaylingFrom(
+                  type: PlaylingFromType.ARTIST, name: artist.name));
         }
 
         return CustomScrollView(
@@ -106,10 +106,10 @@ class ArtistScreenBN extends StatelessWidget {
                         artist.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: headerFont(size: 56, color: Colors.white).copyWith(
-                            shadows: const [
-                              Shadow(color: Colors.black54, blurRadius: 20)
-                            ]),
+                        style: headerFont(size: 56, color: Colors.white)
+                            .copyWith(shadows: const [
+                          Shadow(color: Colors.black54, blurRadius: 20)
+                        ]),
                       ).animate().fadeIn(duration: 500.ms).slideX(
                           begin: -0.08, end: 0, curve: Curves.easeOutCubic),
                     ),
@@ -249,7 +249,8 @@ class ArtistScreenBN extends StatelessWidget {
     const names = ["About", "Songs", "Videos", "Albums", "Singles"];
     con.onDestinationSelected(index);
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(
+      builder: (_) => MusicPage(
+          child: Scaffold(
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -298,7 +299,7 @@ class ArtistScreenBN extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     ));
   }
 }
@@ -397,55 +398,56 @@ class _PopularRow extends StatelessWidget {
     final fg = Theme.of(context).textTheme.titleMedium?.color ?? Colors.white;
     final sub = song.extras?['views'] ?? song.album ?? song.artist ?? '';
     return PressScale(
-      scale: 0.98,
-      child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 7, 4, 7),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 22,
-              child: Text("${index + 1}",
-                  style: TextStyle(
-                      color: fg.withOpacity(0.6),
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500)),
-            ),
-            const SizedBox(width: 8),
-            Stack(children: [
-              PlayBadgeCover(child: ImageWidget(song: song, size: 52)),
-              NowPlayingOverlay(songId: song.id, size: 52),
-            ]),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        scale: 0.98,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 7, 4, 7),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: Text("${index + 1}",
                       style: TextStyle(
-                          color: fg,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 3),
-                  Text(sub.toString(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(color: fg.withOpacity(0.6), fontSize: 13)),
-                ],
-              ),
+                          color: fg.withOpacity(0.6),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500)),
+                ),
+                const SizedBox(width: 8),
+                Stack(children: [
+                  PlayBadgeCover(child: ImageWidget(song: song, size: 52)),
+                  NowPlayingOverlay(songId: song.id, size: 52),
+                ]),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: fg,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 3),
+                      Text(sub.toString(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: fg.withOpacity(0.6), fontSize: 13)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.more_horiz_rounded,
+                      color: fg.withOpacity(0.6)),
+                  onPressed: () => showSongMenu(song),
+                ),
+              ],
             ),
-            IconButton(
-              icon: Icon(Icons.more_horiz_rounded, color: fg.withOpacity(0.6)),
-              onPressed: () => showSongMenu(song),
-            ),
-          ],
-        ),
-      ),
-    ));
+          ),
+        ));
   }
 }
 

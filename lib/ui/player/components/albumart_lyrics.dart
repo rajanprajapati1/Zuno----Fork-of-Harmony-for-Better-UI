@@ -63,6 +63,7 @@ class AlbumArtNLyrics extends StatelessWidget {
                             if (playerController.videoController != null)
                               Video(
                                 controller: playerController.videoController!,
+                                controls: NoVideoControls,
                                 fit: BoxFit.contain,
                               ),
                             if (playerController.isVideoLoading.isTrue)

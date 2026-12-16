@@ -7,7 +7,6 @@ import 'package:zuno/ui/navigator.dart';
 import 'package:hive/hive.dart';
 
 import 'package:zuno/models/media_Item_builder.dart';
-import 'package:zuno/ui/player/player_controller.dart';
 import 'package:zuno/utils/update_check_flag_file.dart';
 import 'package:zuno/utils/helper.dart';
 import 'package:zuno/models/album.dart';
@@ -31,8 +30,6 @@ class HomeScreenController extends GetxController {
   final _newReleases = <Album>[].obs;
   final _trendingSongs = <MediaItem>[].obs;
   final showVersionDialog = true.obs;
-  //isHomeScreenOnTop var only useful if bottom nav enabled
-  final isHomeSreenOnTop = true.obs;
   final List<ScrollController> contentScrollControllers = [];
   bool reverseAnimationtransiton = false;
 
@@ -46,10 +43,10 @@ class HomeScreenController extends GetxController {
   }
 
   List<MediaItem> get featuredTrendingSongs {
-    if (_trendingSongs.isNotEmpty) return _trendingSongs.toList();
-    final picks = quickPicks.value.songList;
-    if (picks.isNotEmpty) return picks.take(10).toList();
-    return const [];
+    final picks = quickPicks.value;
+    if (picks.title.toLowerCase() == 'trending') return const [];
+    final shown = picks.songList.map((song) => song.id).toSet();
+    return _trendingSongs.where((song) => !shown.contains(song.id)).toList();
   }
 
   Future<void> _loadTrendingSongs() async {
@@ -72,7 +69,7 @@ class HomeScreenController extends GetxController {
         _trendingSongs.assignAll(songs);
       }
     } catch (error) {
-      printINFO('Trending carousel unavailable: $error');
+      printINFO('Trending songs unavailable: $error');
     }
   }
 
@@ -468,35 +465,6 @@ class HomeScreenController extends GetxController {
   void onChangeVersionVisibility(bool val) {
     Hive.box('AppPrefs').put("newVersionVisibility", !val);
     showVersionDialog.value = !val;
-  }
-
-  ///This is used to minimized bottom navigation bar by setting [isHomeSreenOnTop.value] to `true` and set mini player height.
-  ///
-  ///and applicable/useful if bottom nav enabled
-  void whenHomeScreenOnTop() {
-    if (Get.find<SettingsScreenController>().isBottomNavBarEnabled.isTrue) {
-      final currentRoute = getCurrentRouteName();
-      final isHomeOnTop = currentRoute == '/homeScreen';
-      final isResultScreenOnTop = currentRoute == '/searchResultScreen';
-      final playerCon = Get.find<PlayerController>();
-
-      isHomeSreenOnTop.value = isHomeOnTop;
-
-      // Set miniplayer height accordingly
-      if (!playerCon.initFlagForPlayer) {
-        if (isHomeOnTop) {
-          playerCon.playerPanelMinHeight.value = 75.0;
-        } else {
-          Future.delayed(
-              isResultScreenOnTop
-                  ? const Duration(milliseconds: 300)
-                  : Duration.zero, () {
-            playerCon.playerPanelMinHeight.value =
-                75.0 + Get.mediaQuery.viewPadding.bottom;
-          });
-        }
-      }
-    }
   }
 
   Future<void> cachedHomeScreenData({

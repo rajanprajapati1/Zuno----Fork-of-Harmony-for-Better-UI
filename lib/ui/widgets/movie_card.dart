@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/models/movie.dart';
@@ -160,7 +161,7 @@ class MovieCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: kInk,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),

@@ -61,16 +61,16 @@ class _PodcastsHomeState extends State<PodcastsHome> {
     };
 
     return Theme(
-      data: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0D0D10),
-        colorScheme: const ColorScheme.dark(
+      data: ThemeData.light().copyWith(
+        scaffoldBackgroundColor: Colors.white,
+        colorScheme: const ColorScheme.light(
           primary: kAccent,
           secondary: kAccentDeep,
-          surface: Color(0xFF16161B),
+          surface: kGrouped,
         ),
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF0D0D10),
+        backgroundColor: Colors.white,
         extendBody: !isWide,
         drawerEdgeDragWidth: 48,
         drawer: ZunoAppDrawer(
@@ -116,12 +116,12 @@ class _PodcastsHomeState extends State<PodcastsHome> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.white.withValues(alpha: 0.08),
-                Colors.white.withValues(alpha: 0.14),
+                Colors.white.withValues(alpha: 0.90),
+                Colors.white.withValues(alpha: 0.90),
               ],
             ),
             border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+              top: BorderSide(color: kInk.withValues(alpha: 0.10)),
             ),
           ),
           child: Row(
@@ -139,7 +139,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
                               : _navItems[i].icon,
                           color: _selectedIndex == i
                               ? kAccent
-                              : Colors.white.withValues(alpha: 0.55),
+                              : kInk.withValues(alpha: 0.55),
                           size: 22,
                         ),
                         const SizedBox(height: 2),
@@ -152,7 +152,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
                                 : FontWeight.w500,
                             color: _selectedIndex == i
                                 ? kAccent
-                                : Colors.white.withValues(alpha: 0.55),
+                                : kInk.withValues(alpha: 0.55),
                           ),
                         ),
                       ],
@@ -172,7 +172,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
       height: double.infinity,
       margin: const EdgeInsets.only(top: 8, bottom: 8, right: 4),
       decoration: const BoxDecoration(
-        color: Color(0xFF121216),
+        color: kGrouped,
         borderRadius: BorderRadius.only(
           topRight: Radius.circular(28),
           bottomRight: Radius.circular(28),
@@ -188,7 +188,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
               children: [
                 Image.asset('assets/logo.png', width: 32, height: 32),
                 const SizedBox(width: 10),
-                Text('Zuno', style: headerFont(size: 24, color: Colors.white)),
+                Text('Zuno', style: headerFont(size: 24, color: kInk)),
               ],
             ),
           ),
@@ -210,7 +210,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(100),
                           color: _selectedIndex == i
-                              ? Colors.white.withValues(alpha: 0.08)
+                              ? kInk.withValues(alpha: 0.08)
                               : Colors.transparent,
                         ),
                         child: Row(
@@ -233,7 +233,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: _selectedIndex == i
-                                    ? Colors.white
+                                    ? kInk
                                     : Colors.grey[500],
                               ),
                             ),
@@ -268,7 +268,7 @@ class _PodcastsHomeState extends State<PodcastsHome> {
             child: TextButton.icon(
               onPressed: SessionGuard.confirmLogout,
               style: TextButton.styleFrom(
-                foregroundColor: Colors.white.withValues(alpha: 0.55),
+                foregroundColor: kInk.withValues(alpha: 0.55),
               ),
               icon: const Icon(Icons.logout_rounded, size: 17),
               label: const Text('Log out', style: TextStyle(fontSize: 12.5)),
@@ -365,7 +365,7 @@ class _GooglePodcastsHomeTabState extends State<_GooglePodcastsHomeTab> {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: kInk,
                   ),
                 ),
               ],
@@ -397,7 +397,7 @@ class _GooglePodcastsHomeTabState extends State<_GooglePodcastsHomeTab> {
                             color: kAccent.withValues(alpha: 0.6),
                             width: 1.5,
                           ),
-                          color: Colors.white.withValues(alpha: 0.04),
+                          color: kInk.withValues(alpha: 0.04),
                         ),
                         child: const Icon(Icons.add_rounded,
                             color: kAccent, size: 28),
@@ -420,7 +420,7 @@ class _GooglePodcastsHomeTabState extends State<_GooglePodcastsHomeTab> {
                           : Container(
                               width: 80,
                               height: 80,
-                              color: Colors.white10,
+                              color: Colors.black12,
                               child: const Icon(Icons.podcasts_rounded,
                                   color: kAccent),
                             ),
@@ -435,7 +435,7 @@ class _GooglePodcastsHomeTabState extends State<_GooglePodcastsHomeTab> {
           Divider(
             height: 1,
             thickness: 0.8,
-            color: Colors.white.withValues(alpha: 0.10),
+            color: kInk.withValues(alpha: 0.10),
           ),
 
           // Google Podcasts Episode Feed Cards
@@ -444,7 +444,7 @@ class _GooglePodcastsHomeTabState extends State<_GooglePodcastsHomeTab> {
             Divider(
               height: 1,
               thickness: 0.6,
-              color: Colors.white.withValues(alpha: 0.08),
+              color: kInk.withValues(alpha: 0.08),
             ),
           ],
 
@@ -486,7 +486,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
                       : Container(
                           width: 36,
                           height: 36,
-                          color: Colors.white10,
+                          color: Colors.black12,
                           child: const Icon(Icons.podcasts_rounded,
                               size: 18, color: kAccent),
                         ),
@@ -503,7 +503,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white,
+                          color: kInk,
                         ),
                       ),
                       if (episode.publishedAt != null &&
@@ -514,7 +514,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: kInk.withValues(alpha: 0.55),
                           ),
                         ),
                     ],
@@ -530,7 +530,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: kInk,
                 height: 1.25,
               ),
             ),
@@ -543,7 +543,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 13.5,
-                  color: Colors.white.withValues(alpha: 0.65),
+                  color: kInk.withValues(alpha: 0.65),
                   height: 1.4,
                 ),
               ),
@@ -556,7 +556,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(17),
-                    border: Border.all(color: Colors.white24),
+                    border: Border.all(color: Colors.black26),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -571,7 +571,7 @@ class _GoogleEpisodeCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: kInk,
                         ),
                       ),
                     ],
@@ -674,7 +674,7 @@ class _GooglePodcastsExploreTabState extends State<_GooglePodcastsExploreTab> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: kInk,
               ),
             ),
           ),
@@ -689,7 +689,7 @@ class _GooglePodcastsExploreTabState extends State<_GooglePodcastsExploreTab> {
               hintText: 'Search podcasts & YouTube videos',
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
-              fillColor: const Color(0xFF1C1C22),
+              fillColor: kGrouped,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(100),
@@ -719,7 +719,7 @@ class _GooglePodcastsExploreTabState extends State<_GooglePodcastsExploreTab> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: active ? kAccent : Colors.white60,
+                        color: active ? kAccent : Colors.black54,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -737,7 +737,7 @@ class _GooglePodcastsExploreTabState extends State<_GooglePodcastsExploreTab> {
         Divider(
           height: 1,
           thickness: 0.6,
-          color: Colors.white.withValues(alpha: 0.10),
+          color: kInk.withValues(alpha: 0.10),
         ),
         Expanded(
           child: _loading
@@ -816,7 +816,7 @@ class _VideosTabState extends State<_VideosTab> {
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
         ),
@@ -839,7 +839,7 @@ class _VideosTabState extends State<_VideosTab> {
                   decoration: BoxDecoration(
                     color: active
                         ? kAccent
-                        : Colors.white.withValues(alpha: 0.08),
+                        : kInk.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
@@ -847,7 +847,7 @@ class _VideosTabState extends State<_VideosTab> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: active ? Colors.black : Colors.white70,
+                      color: active ? Colors.white : Colors.black87,
                     ),
                   ),
                 ),
@@ -888,7 +888,7 @@ class _SubscriptionsTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
         ),
@@ -899,7 +899,7 @@ class _SubscriptionsTab extends StatelessWidget {
               return Center(
                 child: Text(
                   'No subscribed podcasts yet.',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
+                  style: TextStyle(color: kInk.withValues(alpha: 0.55)),
                 ),
               );
             }
@@ -923,7 +923,7 @@ class _SubscriptionsTab extends StatelessWidget {
                         : Container(
                             width: 56,
                             height: 56,
-                            color: Colors.white10,
+                            color: Colors.black12,
                             child: const Icon(Icons.podcasts_rounded,
                                 color: kAccent),
                           ),
@@ -960,7 +960,7 @@ class _ShowShelf extends StatelessWidget {
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
           const SizedBox(height: 12),
@@ -993,7 +993,7 @@ class _ShowShelf extends StatelessWidget {
                                 : Container(
                                     width: 124,
                                     height: 124,
-                                    color: Colors.white10,
+                                    color: Colors.black12,
                                     child: const Icon(Icons.podcasts_rounded,
                                         color: kAccent, size: 36),
                                   ),
@@ -1009,7 +1009,7 @@ class _ShowShelf extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   fontSize: 11.5,
-                                  color: Colors.white.withValues(alpha: 0.55))),
+                                  color: kInk.withValues(alpha: 0.55))),
                         ],
                       ),
                     ),
@@ -1041,7 +1041,7 @@ class _VideoShelf extends StatelessWidget {
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
           const SizedBox(height: 12),
@@ -1101,7 +1101,7 @@ class _VideoShelf extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   fontSize: 11.5,
-                                  color: Colors.white.withValues(alpha: 0.55))),
+                                  color: kInk.withValues(alpha: 0.55))),
                         ],
                       ),
                     ),
@@ -1130,9 +1130,9 @@ class _VideoListTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF16161B),
+            color: kGrouped,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+            border: Border.all(color: kInk.withValues(alpha: 0.07)),
           ),
           child: Row(
             children: [
@@ -1165,7 +1165,7 @@ class _VideoListTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: 11.5,
-                          color: Colors.white.withValues(alpha: 0.55)),
+                          color: kInk.withValues(alpha: 0.55)),
                     ),
                   ],
                 ),
@@ -1205,9 +1205,9 @@ class _SwitchPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: kInk.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            border: Border.all(color: kInk.withValues(alpha: 0.12)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1216,7 +1216,7 @@ class _SwitchPill extends StatelessWidget {
               const SizedBox(width: 8),
               Text(label,
                   style: const TextStyle(
-                      color: Colors.white,
+                      color: kInk,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600)),
             ],

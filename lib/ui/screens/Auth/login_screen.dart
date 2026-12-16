@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:ui';
 
@@ -5,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:zuno/services/session_guard.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:get/get.dart';
-import 'package:hive/hive.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../widgets/motion.dart';
@@ -138,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.white,
       resizeToAvoidBottomInset: true,
       body: Stack(
         fit: StackFit.expand,
@@ -156,10 +156,10 @@ class _LoginScreenState extends State<LoginScreen>
                 end: Alignment.bottomCenter,
                 stops: [0, 0.35, 0.7, 1],
                 colors: [
-                  Color(0x55000000),
-                  Color(0x11000000),
-                  Color(0x99000000),
-                  Color(0xEE000000),
+                  Color(0xAAFFFFFF),
+                  Color(0xACFFFFFF),
+                  Color(0xEAFFFFFF),
+                  Color(0xFFFFFFFF),
                 ],
               ),
             ),
@@ -179,19 +179,18 @@ class _LoginScreenState extends State<LoginScreen>
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(18),
-                    child: Image.asset('assets/logo.png', width: 64, height: 64),
+                    child: Image.asset('assets/launcher/icon_rounded.png', width: 64, height: 64),
                   ),
                   const SizedBox(height: 16),
                   const Text(
                     'Music for\nevery mood',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: kInk,
                       fontSize: 30,
                       height: 1.12,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.8,
-                      shadows: [Shadow(color: Colors.black38, blurRadius: 16)],
                     ),
                   ),
                 ],
@@ -257,7 +256,7 @@ class _LoginScreenState extends State<LoginScreen>
         child: Container(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
+            color: Colors.white.withValues(alpha: 0.84),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
           ),
@@ -272,7 +271,7 @@ class _LoginScreenState extends State<LoginScreen>
                     const Expanded(
                       child: Text('Welcome back',
                           style: TextStyle(
-                              color: Colors.white,
+                              color: kInk,
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.4)),
@@ -280,7 +279,7 @@ class _LoginScreenState extends State<LoginScreen>
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.close_rounded,
-                          color: Colors.white70),
+                          color: Colors.black87),
                       onPressed: () => setState(() {
                         _showForm = false;
                         _error = null;
@@ -306,7 +305,7 @@ class _LoginScreenState extends State<LoginScreen>
                       _obscure
                           ? Icons.visibility_off_outlined
                           : Icons.visibility_outlined,
-                      color: Colors.white60,
+                      color: Colors.black54,
                       size: 20,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),
@@ -318,7 +317,7 @@ class _LoginScreenState extends State<LoginScreen>
                   const SizedBox(height: 12),
                   Text(_error!,
                       style: const TextStyle(
-                          color: Color(0xFFFF9A8F), fontSize: 13, height: 1.35)),
+                          color: Color(0xFFB3133C), fontSize: 13, height: 1.35)),
                 ],
                 const SizedBox(height: 16),
                 _pill(
@@ -332,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen>
                   onPressed: _contactAdmin,
                   child: Text("Don't have access? Contact admin",
                       style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: kInk.withValues(alpha: 0.7),
                           fontSize: 13)),
                 ),
               ],
@@ -403,14 +402,14 @@ class _LoginScreenState extends State<LoginScreen>
       obscureText: obscure,
       keyboardType: keyboardType,
       validator: validator,
-      cursorColor: Colors.white,
-      style: const TextStyle(color: Colors.white, fontSize: 15.5),
+      cursorColor: kInk,
+      style: const TextStyle(color: kInk, fontSize: 15.5),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+        hintStyle: TextStyle(color: kInk.withValues(alpha: 0.5)),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: Colors.black.withValues(alpha: 0.35),
+        fillColor: kGrouped,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         border: const OutlineInputBorder(
@@ -419,14 +418,14 @@ class _LoginScreenState extends State<LoginScreen>
             borderRadius: radius, borderSide: BorderSide.none),
         focusedBorder: const OutlineInputBorder(
             borderRadius: radius,
-            borderSide: BorderSide(color: Colors.white54, width: 1.2)),
+            borderSide: BorderSide(color: Colors.black54, width: 1.2)),
         errorBorder: const OutlineInputBorder(
             borderRadius: radius,
-            borderSide: BorderSide(color: Color(0xFFFF9A8F), width: 1)),
+            borderSide: BorderSide(color: Color(0xFFB3133C), width: 1)),
         focusedErrorBorder: const OutlineInputBorder(
             borderRadius: radius,
-            borderSide: BorderSide(color: Color(0xFFFF9A8F), width: 1.2)),
-        errorStyle: const TextStyle(fontSize: 12, color: Color(0xFFFF9A8F)),
+            borderSide: BorderSide(color: Color(0xFFB3133C), width: 1.2)),
+        errorStyle: const TextStyle(fontSize: 12, color: Color(0xFFB3133C)),
       ),
     );
   }

@@ -1,5 +1,4 @@
 import 'package:audio_service/audio_service.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../utils/brand.dart';
 import '../../widgets/motion.dart';
@@ -8,7 +7,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:widget_marquee/widget_marquee.dart';
 
 import 'package:zuno/models/playling_from.dart';
-import 'package:zuno/models/thumbnail.dart';
 import 'package:zuno/ui/widgets/playlist_album_scroll_behaviour.dart';
 import '../../../services/downloader.dart';
 import '../../navigator.dart';

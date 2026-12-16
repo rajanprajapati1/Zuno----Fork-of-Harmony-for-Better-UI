@@ -4,6 +4,7 @@ import 'package:zuno/ui/player/player_controller.dart';
 
 import '../utils/brand.dart';
 import 'image_widget.dart';
+import 'frosted_surface.dart';
 import 'loader.dart';
 import 'motion.dart';
 import 'sleep_timer_bottom_sheet.dart';
@@ -26,16 +27,12 @@ class UpNextQueue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pc = Get.find<PlayerController>();
-    return Container(
-      decoration: BoxDecoration(
-        color: isQueueInSlidePanel
-            ? kSheetSurface
-            : Theme.of(context).bottomSheetTheme.backgroundColor,
-        borderRadius: isQueueInSlidePanel
-            ? const BorderRadius.vertical(top: Radius.circular(16))
-            : null,
-      ),
+    return FrostedSurface(
+      radius: isQueueInSlidePanel ? 28 : 0,
+      blur: isQueueInSlidePanel ? 14 : 0,
+      opacity: .88,
       child: Obx(() {
+        final currentIndex = pc.currentSongIndex.value;
         return ReorderableListView.builder(
           buildDefaultDragHandles: false,
           header: _QueueHeader(pc: pc, showHandle: isQueueInSlidePanel),
@@ -62,22 +59,20 @@ class UpNextQueue extends StatelessWidget {
               color: Colors.transparent,
               child: Dismissible(
                 key: Key(song.id),
-                direction: DismissDirection.horizontal,
+                direction: currentIndex == index
+                    ? DismissDirection.none
+                    : DismissDirection.horizontal,
                 confirmDismiss: (direction) async =>
                     pc.currentSongIndex.value != index,
                 onDismissed: (direction) => pc.removeFromQueue(song),
-                background: Container(
-                  color: kAccentDeep.withOpacity(0.6),
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.only(left: 20),
-                  child: const Icon(Icons.delete_outline_rounded,
-                      color: Colors.white),
+                background: const _RemoveBackground(Alignment.centerLeft),
+                secondaryBackground:
+                    const _RemoveBackground(Alignment.centerRight),
+                child: _QueueRow(
+                  index: index,
+                  isCurrent: currentIndex == index,
+                  pc: pc,
                 ),
-                child: Obx(() => _QueueRow(
-                      index: index,
-                      isCurrent: pc.currentSongIndex.value == index,
-                      pc: pc,
-                    )),
               ),
             );
           },
@@ -87,6 +82,23 @@ class UpNextQueue extends StatelessWidget {
   }
 }
 
+class _RemoveBackground extends StatelessWidget {
+  const _RemoveBackground(this.alignment);
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        decoration: BoxDecoration(
+          color: kAccentDeep,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        alignment: alignment,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+      );
+}
+
 class _QueueHeader extends StatelessWidget {
   const _QueueHeader({required this.pc, required this.showHandle});
   final PlayerController pc;
@@ -94,74 +106,58 @@ class _QueueHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final top = showHandle ? MediaQuery.of(context).padding.top : 0.0;
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final top = showHandle ? MediaQuery.paddingOf(context).top : 0.0;
     return Padding(
-      // clear the status bar when the sheet is fully open
-      padding: EdgeInsets.fromLTRB(20, 10 + top, 10, 0),
+      padding: EdgeInsets.fromLTRB(20, 10 + top, 16, 14),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (showHandle)
             Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 18),
-                decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-          // Title row: "Queue", song count pill, clear button
-          Row(
-            children: [
-              Text("Queue", style: headerFont(size: 32, color: Colors.white)),
-              const Spacer(),
-              Obx(() => Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text("${pc.currentQueue.length} songs",
+                child: Container(
+              width: 36,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                  color: ink.withValues(alpha: .22),
+                  borderRadius: BorderRadius.circular(4)),
+            )),
+          Row(children: [
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text('Queue', style: headerFont(color: ink)),
+                  const SizedBox(height: 5),
+                  Obx(() {
+                    final count = pc.currentQueue.length;
+                    final source = pc.playinfrom.value.nameString;
+                    return Text(
+                        [
+                          '$count ${count == 1 ? 'song' : 'songs'}',
+                          if (count > 0 && source.isNotEmpty) source,
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: Colors.white.withOpacity(0.75),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
-                  )),
+                            fontSize: 14, color: ink.withValues(alpha: .65)));
+                  }),
+                ])),
+            if (showHandle)
               IconButton(
-                tooltip: "Clear queue",
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.playlist_remove_rounded,
-                    size: 22, color: Colors.white.withOpacity(0.7)),
-                onPressed: pc.clearQueue,
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: pc.queuePanelController.close,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 26),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Source: small caps label, then the name
-          Text("PLAYING FROM",
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.45),
-                  fontSize: 10.5,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Obx(() => Text(pc.playinfrom.value.nameString,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2))),
-          const SizedBox(height: 16),
-          Container(
-            height: 1,
-            margin: const EdgeInsets.only(right: 10, bottom: 6),
-            color: Colors.white.withOpacity(0.07),
-          ),
+            IconButton.filledTonal(
+              tooltip: 'Clear queue',
+              style: IconButton.styleFrom(
+                  backgroundColor: ink.withValues(alpha: .07),
+                  foregroundColor: ink),
+              icon: const Icon(Icons.playlist_remove_rounded, size: 23),
+              onPressed: pc.currentQueue.isEmpty ? null : pc.clearQueue,
+            ),
+          ]),
         ],
       ),
     );
@@ -178,90 +174,108 @@ class _QueueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final song = pc.currentQueue[index];
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final accent = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFFFF8299)
+        : kAccentDeep;
     return PressScale(
-      scale: 0.98,
-      child: InkWell(
-      onTap: () => pc.seekByIndex(index),
-      onLongPress: () {
-        showModalBottomSheet(
-          constraints: const BoxConstraints(maxWidth: 500),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(10.0)),
-          ),
-          isScrollControlled: true,
-          context: pc.homeScaffoldkey.currentState!.context,
-          barrierColor: Colors.transparent.withAlpha(100),
-          builder: (context) =>
-              SongInfoBottomSheet(song, calledFromQueue: true),
-        ).whenComplete(() => Get.delete<SongInfoController>());
-      },
-      child: Container(
-        color: isCurrent ? Colors.white.withOpacity(0.05) : null,
-        padding: const EdgeInsets.fromLTRB(20, 5, 6, 5),
-        child: Row(
-          children: [
-            ImageWidget(size: 48, song: song),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+        scale: 0.98,
+        child: InkWell(
+          onTap: () => pc.seekByIndex(index),
+          onLongPress: () {
+            showModalBottomSheet(
+              constraints: const BoxConstraints(maxWidth: 500),
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(10.0)),
+              ),
+              isScrollControlled: true,
+              context: pc.homeScaffoldkey.currentState!.context,
+              barrierColor: Colors.transparent.withAlpha(100),
+              builder: (context) =>
+                  SongInfoBottomSheet(song, calledFromQueue: true),
+            ).whenComplete(() => Get.delete<SongInfoController>());
+          },
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : Motion.fast,
+            curve: Motion.curve,
+            margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+            decoration: BoxDecoration(
+              color: isCurrent
+                  ? accent.withValues(alpha: .11)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            padding: const EdgeInsets.fromLTRB(10, 8, 2, 8),
+            child: Row(
+              children: [
+                ImageWidget(
+                    size: 48,
+                    song: song,
+                    borderRadius: BorderRadius.circular(10)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (isCurrent) ...[
-                        const Icon(Icons.graphic_eq_rounded,
-                            size: 16, color: kAccent),
-                        const SizedBox(width: 6),
-                      ],
-                      Flexible(
-                        child: Text(song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: isCurrent ? kAccent : Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.2)),
+                      Row(
+                        children: [
+                          if (isCurrent) ...[
+                            Icon(Icons.graphic_eq_rounded,
+                                size: 16, color: accent),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: isCurrent ? accent : ink,
+                                    fontSize: 16,
+                                    fontWeight: isCurrent
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    letterSpacing: -0.2)),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 3),
+                      Text(song.artist ?? "",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: ink.withValues(alpha: .62), fontSize: 13)),
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(song.artist ?? "",
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: Colors.white.withOpacity(0.55),
-                          fontSize: 13)),
+                ),
+                if (isCurrent)
+                  _PlayPauseDot(pc: pc)
+                else ...[
+                  if (GetPlatform.isDesktop)
+                    IconButton(
+                      tooltip: "Remove",
+                      icon: Icon(Icons.close_rounded,
+                          size: 20, color: ink.withValues(alpha: .5)),
+                      onPressed: () => pc.removeFromQueue(song),
+                    ),
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Icon(Icons.drag_handle_rounded,
+                          color: ink.withValues(alpha: .62)),
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
-            if (isCurrent)
-              _PlayPauseDot(pc: pc)
-            else ...[
-              if (GetPlatform.isDesktop)
-                IconButton(
-                  tooltip: "Remove",
-                  icon: Icon(Icons.close_rounded,
-                      size: 20, color: Colors.white.withOpacity(0.5)),
-                  onPressed: () => pc.removeFromQueue(song),
-                ),
-              ReorderableDragStartListener(
-                index: index,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Icon(Icons.drag_handle_rounded,
-                      color: Colors.white.withOpacity(0.55)),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    ));
+          ),
+        ));
   }
 }
 
-/// Small white play/pause circle for the playing row.
+/// Accent play/pause circle for the playing row.
 class _PlayPauseDot extends StatelessWidget {
   const _PlayPauseDot({required this.pc});
   final PlayerController pc;
@@ -273,7 +287,7 @@ class _PlayPauseDot extends StatelessWidget {
       child: Obx(() {
         final state = pc.buttonState.value;
         return Material(
-          color: Colors.white,
+          color: kAccent,
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -288,14 +302,14 @@ class _PlayPauseDot extends StatelessWidget {
                           key: ValueKey("l"),
                           dimension: 18,
                           strokeWidth: 2.5,
-                          color: Colors.black)
+                          color: Colors.white)
                       : Icon(
                           state == PlayButtonState.playing
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
                           key: ValueKey(state),
                           size: 24,
-                          color: Colors.black),
+                          color: Colors.white),
                 ),
               ),
             ),
@@ -313,64 +327,79 @@ class QueueActionsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pc = Get.find<PlayerController>();
-    return Container(
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [kSheetSurface, kSheetSurface, kSheetSurface.withOpacity(0)],
-          stops: const [0, 0.75, 1],
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _ActionTile(
-              icon: Icons.shuffle_rounded,
-              label: "shuffle".tr.capitalizeFirst ?? "Shuffle",
-              onTap: () {
-                if (pc.isShuffleModeEnabled.isTrue) {
-                  ScaffoldMessenger.of(context).showSnackBar(snackbar(
-                      context, "queueShufflingDeniedMsg".tr,
-                      size: SanckBarSize.BIG));
-                  return;
-                }
-                pc.shuffleQueue();
-              },
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Obx(() => _ActionTile(
-                  icon: Icons.repeat_rounded,
-                  label: "Repeat",
-                  active: pc.isQueueLoopModeEnabled.isTrue,
-                  onTap: pc.toggleQueueLoopMode,
-                )),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Obx(() => _ActionTile(
-                  icon: Icons.timer_outlined,
-                  label: "Timer",
-                  active: pc.isSleepTimerActive.isTrue,
-                  onTap: () => showModalBottomSheet(
-                    constraints: const BoxConstraints(maxWidth: 500),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.vertical(top: Radius.circular(10.0)),
-                    ),
-                    isScrollControlled: true,
-                    context: pc.homeScaffoldkey.currentState!.context,
-                    barrierColor: Colors.transparent.withAlpha(100),
-                    builder: (context) => const SleepTimerBottomSheet(),
-                  ),
-                )),
-          ),
-        ],
-      ),
+          16, 8, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(34),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x18000018),
+                      blurRadius: 18,
+                      offset: Offset(0, 5))
+                ],
+              ),
+              child: FrostedSurface(
+                  radius: 34,
+                  blur: 12,
+                  opacity: .84,
+                  child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _ActionTile(
+                              icon: Icons.shuffle_rounded,
+                              label: "shuffle".tr.capitalizeFirst ?? "Shuffle",
+                              onTap: () {
+                                if (pc.isShuffleModeEnabled.isTrue) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      snackbar(
+                                          context, "queueShufflingDeniedMsg".tr,
+                                          size: SanckBarSize.BIG));
+                                  return;
+                                }
+                                pc.shuffleQueue();
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Obx(() => _ActionTile(
+                                  icon: Icons.repeat_rounded,
+                                  label: "Repeat",
+                                  active: pc.isQueueLoopModeEnabled.isTrue,
+                                  onTap: pc.toggleQueueLoopMode,
+                                )),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Obx(() => _ActionTile(
+                                  icon: Icons.timer_outlined,
+                                  label: "Timer",
+                                  active: pc.isSleepTimerActive.isTrue,
+                                  onTap: () => showModalBottomSheet(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 500),
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(10.0)),
+                                    ),
+                                    isScrollControlled: true,
+                                    context: pc
+                                        .homeScaffoldkey.currentState!.context,
+                                    barrierColor:
+                                        Colors.transparent.withAlpha(100),
+                                    builder: (context) =>
+                                        const SleepTimerBottomSheet(),
+                                  ),
+                                )),
+                          ),
+                        ],
+                      ))))),
     );
   }
 }
@@ -388,27 +417,29 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? kAccent : Colors.white;
+    final color =
+        active ? Colors.white : Theme.of(context).colorScheme.onSurface;
     return Material(
-      color: active
-          ? kAccent.withOpacity(0.14)
-          : Colors.white.withOpacity(0.08),
-      borderRadius: BorderRadius.circular(10),
+      color: active ? kAccent : Colors.transparent,
+      borderRadius: BorderRadius.circular(28),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(28),
         onTap: onTap,
         child: SizedBox(
-          height: 60,
+          height: 56,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, size: 22, color: color),
               const SizedBox(height: 4),
-              Text(label,
-                  style: TextStyle(
-                      color: color,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600)),
+              Flexible(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: color,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500))),
             ],
           ),
         ),

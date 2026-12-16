@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -74,7 +75,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
               child: Text(
                 'Browse by Genre',
-                style: movieTitle(size: 34, color: Colors.white),
+                style: movieTitle(size: 34, color: kInk),
               ),
             ),
 
@@ -108,7 +109,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                               color: movieSurface,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.08),
+                                color: kInk.withValues(alpha: 0.08),
                               ),
                             ),
                             child: Icon(
@@ -121,7 +122,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                           Text(
                             'Select a genre to browse',
                             style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white.withValues(alpha: 0.55),
+                              color: kInk.withValues(alpha: 0.55),
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -138,7 +139,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                               child: Text(
                                 'No movies found',
                                 style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white.withValues(alpha: 0.55),
+                                  color: kInk.withValues(alpha: 0.55),
                                   fontSize: 15,
                                 ),
                               ),

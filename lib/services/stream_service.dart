@@ -80,19 +80,29 @@ class StreamProvider {
         now.difference(_visitorDataFetchedAt!) < const Duration(minutes: 30)) {
       return _cachedVisitorData;
     }
-    try {
-      final req = await client.getUrl(Uri.parse('https://music.youtube.com/'));
-      req.headers.set(HttpHeaders.userAgentHeader,
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
-      req.headers.set(HttpHeaders.cookieHeader, 'CONSENT=YES+1; SOCS=CAI');
-      final res = await req.close().timeout(const Duration(seconds: 5));
-      final html = await res.transform(utf8.decoder).join();
-      final match = RegExp(r'"VISITOR_DATA":"([^"]+)"').firstMatch(html);
-      if (match != null) {
-        _cachedVisitorData = match.group(1);
-        _visitorDataFetchedAt = now;
-      }
-    } catch (_) {}
+    for (final url in const [
+      'https://www.youtube.com/',
+      'https://music.youtube.com/',
+    ]) {
+      try {
+        final req = await client.getUrl(Uri.parse(url));
+        req.headers.set(HttpHeaders.userAgentHeader,
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+        req.headers.set(HttpHeaders.cookieHeader, 'CONSENT=YES+1; SOCS=CAI');
+        final res = await req.close().timeout(const Duration(seconds: 4));
+        final html = await res
+            .transform(utf8.decoder)
+            .join()
+            .timeout(const Duration(seconds: 4));
+        final match = RegExp(r'"(?:VISITOR_DATA|visitorData)":"([^"]+)"')
+            .firstMatch(html);
+        if (match != null) {
+          _cachedVisitorData = match.group(1);
+          _visitorDataFetchedAt = now;
+          return _cachedVisitorData;
+        }
+      } catch (_) {}
+    }
     return _cachedVisitorData;
   }
 
@@ -222,6 +232,112 @@ class StreamProvider {
     return null;
   }
 
+  static const _iosUa =
+      'com.google.ios.youtube/20.10.4 '
+      '(iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)';
+
+  static ({String url, String? audioUrl, Map<String, String> headers})?
+      _pickAdaptiveMp4Pair(
+    List<dynamic> adaptive,
+    Map<String, String> headers,
+  ) {
+    final videos = <Map<dynamic, dynamic>>[];
+    final audios = <Map<dynamic, dynamic>>[];
+    for (final f in adaptive) {
+      if (f is! Map) continue;
+      final url = f['url']?.toString();
+      final mime = f['mimeType']?.toString() ?? '';
+      if (url == null || url.isEmpty) continue;
+      if (mime.startsWith('video/mp4')) {
+        videos.add(f);
+      } else if (mime.startsWith('audio/mp4')) {
+        audios.add(f);
+      }
+    }
+    if (videos.isEmpty || audios.isEmpty) return null;
+    videos.sort((a, b) {
+      final hCmp = ((b['height'] as num?)?.toInt() ?? 0)
+          .compareTo((a['height'] as num?)?.toInt() ?? 0);
+      if (hCmp != 0) return hCmp;
+      final aAvc = (a['mimeType']?.toString() ?? '').contains('avc1') ? 0 : 1;
+      final bAvc = (b['mimeType']?.toString() ?? '').contains('avc1') ? 0 : 1;
+      return aAvc.compareTo(bAvc);
+    });
+    audios.sort((a, b) =>
+        ((b['bitrate'] as num?)?.toInt() ?? 0)
+            .compareTo((a['bitrate'] as num?)?.toInt() ?? 0));
+    final pickedVideo = videos.firstWhere(
+      (f) => ((f['height'] as num?)?.toInt() ?? 0) <= 720,
+      orElse: () => videos.first,
+    );
+    return (
+      url: pickedVideo['url'].toString(),
+      audioUrl: audios.first['url'].toString(),
+      headers: headers,
+    );
+  }
+
+  static Future<({String url, String? audioUrl, Map<String, String> headers})?>
+      _fetchIosAdaptiveVideo(String id, {String? visitorData}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final effectiveVisitor = (visitorData != null && visitorData.isNotEmpty)
+          ? visitorData
+          : await _getVisitorData(client);
+      final req = await client.postUrl(Uri.parse(
+          'https://www.youtube.com/youtubei/v1/player?prettyPrint=false'));
+      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
+      req.headers.set(HttpHeaders.userAgentHeader, _iosUa);
+      req.headers.set('X-YouTube-Client-Name', '5');
+      req.headers.set('X-YouTube-Client-Version', '20.10.4');
+      if (effectiveVisitor != null && effectiveVisitor.isNotEmpty) {
+        req.headers.set('X-Goog-Visitor-Id', effectiveVisitor);
+      }
+      req.write(jsonEncode({
+        'videoId': id,
+        'context': {
+          'client': {
+            'clientName': 'IOS',
+            'clientVersion': '20.10.4',
+            'deviceMake': 'Apple',
+            'deviceModel': 'iPhone16,2',
+            'osName': 'iPhone',
+            'osVersion': '18.3.2.22D82',
+            'hl': 'en',
+            'gl': 'US',
+            if (effectiveVisitor != null && effectiveVisitor.isNotEmpty)
+              'visitorData': effectiveVisitor,
+          }
+        }
+      }));
+      final res = await req.close().timeout(const Duration(seconds: 7));
+      if (res.statusCode != 200) return null;
+      final body = jsonDecode(await res.transform(utf8.decoder).join());
+      if (body is! Map || body['playabilityStatus']?['status'] != 'OK') {
+        return null;
+      }
+      final sd = body['streamingData'];
+      if (sd is! Map) return null;
+      final hls = sd['hlsManifestUrl']?.toString();
+      if (hls != null && hls.isNotEmpty) {
+        return (
+          url: hls,
+          audioUrl: null,
+          headers: const <String, String>{'User-Agent': _iosUa},
+        );
+      }
+      final adaptive = (sd['adaptiveFormats'] as List?) ?? const [];
+      return _pickAdaptiveMp4Pair(
+        adaptive,
+        const <String, String>{'User-Agent': _iosUa},
+      );
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   static Future<({String url, String? audioUrl, Map<String, String> headers})?>
       _fetchVisionOsAdaptiveVideo(String id, {String? visitorData}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
@@ -230,34 +346,9 @@ class StreamProvider {
           visitorData: visitorData);
       final adaptive = (body?['streamingData']?['adaptiveFormats'] as List?) ??
           const [];
-      final videos = <Map<dynamic, dynamic>>[];
-      final audios = <Map<dynamic, dynamic>>[];
-      for (final f in adaptive) {
-        if (f is! Map) continue;
-        final url = f['url']?.toString();
-        final mime = f['mimeType']?.toString() ?? '';
-        if (url == null || url.isEmpty) continue;
-        if (mime.startsWith('video/mp4')) {
-          videos.add(f);
-        } else if (mime.startsWith('audio/mp4')) {
-          audios.add(f);
-        }
-      }
-      if (videos.isEmpty || audios.isEmpty) return null;
-      videos.sort((a, b) =>
-          ((b['height'] as num?)?.toInt() ?? 0)
-              .compareTo((a['height'] as num?)?.toInt() ?? 0));
-      audios.sort((a, b) =>
-          ((b['bitrate'] as num?)?.toInt() ?? 0)
-              .compareTo((a['bitrate'] as num?)?.toInt() ?? 0));
-      final pickedVideo = videos.firstWhere(
-        (f) => ((f['height'] as num?)?.toInt() ?? 0) <= 720,
-        orElse: () => videos.first,
-      );
-      return (
-        url: pickedVideo['url'].toString(),
-        audioUrl: audios.first['url'].toString(),
-        headers: const <String, String>{'User-Agent': visionOsUa},
+      return _pickAdaptiveMp4Pair(
+        adaptive,
+        const <String, String>{'User-Agent': visionOsUa},
       );
     } catch (_) {
       return null;
@@ -274,16 +365,21 @@ class StreamProvider {
         ? videoId.substring(4)
         : videoId;
 
-    final vr = await _fetchAndroidVrVideo(id, visitorData: visitorData);
-    if (vr != null) return vr;
-
     final visionVideo =
         await _fetchVisionOsAdaptiveVideo(id, visitorData: visitorData);
     if (visionVideo != null) return visionVideo;
 
+    final vr = await _fetchAndroidVrVideo(id, visitorData: visitorData);
+    if (vr != null) return vr;
+
+    final iosVideo =
+        await _fetchIosAdaptiveVideo(id, visitorData: visitorData);
+    if (iosVideo != null) return iosVideo;
+
     final yt = YoutubeExplode();
     try {
       for (final client in [
+        YoutubeApiClient.ios,
         YoutubeApiClient.androidVr,
         YoutubeApiClient.androidSdkless,
         YoutubeApiClient.android,
@@ -295,16 +391,38 @@ class StreamProvider {
             ytClients: [client],
             requireWatchPage: false,
           );
+          final ua = client.payload['context']?['client']?['userAgent']
+              ?.toString();
+          final headers = (ua != null && ua.isNotEmpty)
+              ? <String, String>{'User-Agent': ua}
+              : const <String, String>{};
           if (manifest.muxed.isNotEmpty) {
             final best = manifest.muxed.bestQuality;
-            final ua = client.payload['context']?['client']?['userAgent']
-                ?.toString();
             return (
               url: best.url.toString(),
               audioUrl: null,
-              headers: (ua != null && ua.isNotEmpty)
-                  ? <String, String>{'User-Agent': ua}
-                  : const <String, String>{},
+              headers: headers,
+            );
+          }
+          final mp4Videos = manifest.videoOnly
+              .where((v) => v.container == StreamContainer.mp4)
+              .toList()
+            ..sort((a, b) =>
+                b.videoResolution.height.compareTo(a.videoResolution.height));
+          final mp4Audios = manifest.audioOnly
+              .where((a) => a.container == StreamContainer.mp4)
+              .toList()
+            ..sort((a, b) =>
+                b.bitrate.bitsPerSecond.compareTo(a.bitrate.bitsPerSecond));
+          if (mp4Videos.isNotEmpty && mp4Audios.isNotEmpty) {
+            final picked = mp4Videos.firstWhere(
+              (v) => v.videoResolution.height <= 720,
+              orElse: () => mp4Videos.first,
+            );
+            return (
+              url: picked.url.toString(),
+              audioUrl: mp4Audios.first.url.toString(),
+              headers: headers,
             );
           }
         } catch (_) {}

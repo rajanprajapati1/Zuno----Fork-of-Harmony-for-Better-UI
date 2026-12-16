@@ -6,6 +6,7 @@ import 'package:zuno/ui/player/components/gesture_player.dart';
 import 'package:zuno/ui/player/components/standard_player.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen_controller.dart';
 import '../../utils/helper.dart';
+import '../widgets/page_system_bars.dart';
 import '../widgets/up_next_queue.dart';
 import 'package:zuno/ui/player/player_controller.dart';
 import '../widgets/sliding_up_panel.dart';
@@ -72,22 +73,19 @@ class Player extends StatelessWidget {
           /// Panel for queue
           panelBuilder: (ScrollController sc, onReorderStart, onReorderEnd) {
             playerController.scrollController = sc;
-            return Stack(
-              children: [
-                /// Stack first child
-                /// UpNextQueue widget contains list of songs in queue
-                UpNextQueue(
-                  onReorderEnd: onReorderEnd,
-                  onReorderStart: onReorderStart,
-                ),
-
-                /// Stack second child
-                /// Shuffle / Repeat / Timer tiles pinned to the bottom
-                const Align(
-                  alignment: Alignment.bottomCenter,
-                  child: QueueActionsBar(),
-                ),
-              ],
+            return PageSystemBars(
+              child: Stack(
+                children: [
+                  UpNextQueue(
+                    onReorderEnd: onReorderEnd,
+                    onReorderStart: onReorderStart,
+                  ),
+                  const Align(
+                    alignment: Alignment.bottomCenter,
+                    child: QueueActionsBar(),
+                  ),
+                ],
+              ),
             );
           },
 

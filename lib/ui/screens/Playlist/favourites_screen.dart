@@ -72,14 +72,15 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 width: 116,
                 height: 116,
                 decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.circular(16)),
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF4A1FB8), Color(0xFF8E8EE5)],
+                    colors: [kAccentDeep, Color(0xFFFF7190)],
                   ),
                   boxShadow: [
                     BoxShadow(
-                        color: Colors.black45,
+                        color: Colors.black12,
                         blurRadius: 18,
                         offset: Offset(0, 8)),
                   ],
@@ -104,7 +105,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.4,
-                            color: Colors.white.withOpacity(0.5))),
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5))),
                     const SizedBox(height: 4),
                     Text('Liked Songs',
                         style: headerFont(
@@ -117,7 +118,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                     Text('$count song${count == 1 ? '' : 's'}',
                         style: TextStyle(
                             fontSize: 13.5,
-                            color: Colors.white.withOpacity(0.55))),
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55))),
                   ],
                 ),
               ),
@@ -132,13 +133,13 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                 IconButton(
                   tooltip: 'Shuffle',
                   icon: Icon(Icons.shuffle_rounded,
-                      color: Colors.white.withOpacity(0.7)),
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                   onPressed: () => playerController.playPlayListSong(
                       (List<MediaItem>.from(_songs)..shuffle()), 0),
                 ),
                 const Spacer(),
                 Material(
-                  color: Colors.white,
+                  color: kAccent,
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
@@ -148,7 +149,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                       width: 52,
                       height: 52,
                       child: Icon(Icons.play_arrow_rounded,
-                          size: 32, color: Colors.black),
+                          size: 32, color: Colors.white),
                     ),
                   ),
                 ),
@@ -166,17 +167,17 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       child: Column(
         children: [
           Icon(Icons.favorite_border_rounded,
-              size: 40, color: Colors.white.withOpacity(0.3)),
+              size: 40, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3)),
           const SizedBox(height: 14),
           Text('Songs you like will appear here',
               style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white.withOpacity(0.85))),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
           const SizedBox(height: 6),
           Text('Tap the heart on any song to save it.',
               style: TextStyle(
-                  fontSize: 13.5, color: Colors.white.withOpacity(0.45))),
+                  fontSize: 13.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45))),
         ],
       ),
     );
@@ -241,7 +242,7 @@ class _SongTile extends StatelessWidget {
         '';
 
     return InkWell(
-      borderRadius: BorderRadius.zero,
+      borderRadius: BorderRadius.circular(8),
       onTap: () {
         playerController.playPlayListSong(
           songs,
@@ -265,7 +266,7 @@ class _SongTile extends StatelessWidget {
           children: [
             // Thumbnail
             ClipRRect(
-              borderRadius: BorderRadius.zero,
+              borderRadius: BorderRadius.circular(8),
               child: SizedBox(
                 width: 50,
                 height: 50,
@@ -301,7 +302,7 @@ class _SongTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.white.withOpacity(0.45),
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
                             fontSize: 13,
                           ),
                     ),
@@ -313,7 +314,7 @@ class _SongTile extends StatelessWidget {
             // More button
             IconButton(
               icon: Icon(Icons.more_vert,
-                  size: 18, color: Colors.white.withOpacity(0.4)),
+                  size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)),
               onPressed: () {
                 final scaffoldCtx =
                     playerController.homeScaffoldkey.currentContext ?? context;
@@ -333,7 +334,7 @@ class _SongTile extends StatelessWidget {
   }
 
   Widget _thumbPlaceholder() => Container(
-        color: Colors.white.withOpacity(0.06),
-        child: const Icon(Icons.music_note, color: Colors.white30, size: 20),
+        color: Colors.grey.withValues(alpha: 0.12),
+        child: const Icon(Icons.music_note, color: Colors.grey, size: 20),
       );
 }

@@ -86,7 +86,7 @@ class ContentListWidget extends StatelessWidget {
               child: Text(
                 "viewAll".tr,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Theme.of(context).primaryColor,
+                      color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
               ),

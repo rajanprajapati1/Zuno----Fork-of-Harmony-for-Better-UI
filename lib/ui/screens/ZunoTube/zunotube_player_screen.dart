@@ -153,7 +153,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
     final posMs = _position.inMilliseconds.toDouble().clamp(0.0, maxMs);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D10),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -202,7 +202,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
 
             // Compact Scrub & Controls Bar
             Container(
-              color: const Color(0xFF141418),
+              color: kGrouped,
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: Column(
                 children: [
@@ -217,7 +217,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                       max: maxMs,
                       value: posMs,
                       activeColor: const Color(0xFFFF0033),
-                      inactiveColor: Colors.white12,
+                      inactiveColor: Colors.black12,
                       onChanged: (v) =>
                           _player?.seek(Duration(milliseconds: v.round())),
                     ),
@@ -227,12 +227,12 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                       Text(
                         '${_fmt(_position)} / ${_fmt(_duration)}',
                         style: const TextStyle(
-                            fontSize: 11.5, color: Colors.white60),
+                            fontSize: 11.5, color: Colors.black54),
                       ),
                       const Spacer(),
                       IconButton(
                         icon: const Icon(Icons.replay_10_rounded,
-                            color: Colors.white, size: 22),
+                            color: kInk, size: 22),
                         onPressed: () => _player
                             ?.seek(_position - const Duration(seconds: 10)),
                       ),
@@ -241,14 +241,14 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                           _playing
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
-                          color: Colors.white,
+                          color: kInk,
                           size: 28,
                         ),
                         onPressed: () => _player?.playOrPause(),
                       ),
                       IconButton(
                         icon: const Icon(Icons.forward_10_rounded,
-                            color: Colors.white, size: 22),
+                            color: kInk, size: 22),
                         onPressed: () => _player
                             ?.seek(_position + const Duration(seconds: 10)),
                       ),
@@ -257,7 +257,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                         child: Text(
                           '${_speed}x',
                           style: const TextStyle(
-                              color: Colors.white70, fontSize: 12),
+                              color: Colors.black87, fontSize: 12),
                         ),
                       ),
                     ],
@@ -276,7 +276,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                     style: const TextStyle(
                       fontSize: 17.5,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: kInk,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -289,7 +289,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                     ].join(' · '),
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: kInk.withValues(alpha: 0.6),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -324,7 +324,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: kInk,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -380,7 +380,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                                       style: const TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
-                                        color: Colors.white,
+                                        color: kInk,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
@@ -391,7 +391,7 @@ class _ZunoTubePlayerScreenState extends State<ZunoTubePlayerScreen> {
                                       style: TextStyle(
                                         fontSize: 12,
                                         color:
-                                            Colors.white.withValues(alpha: 0.6),
+                                            kInk.withValues(alpha: 0.6),
                                       ),
                                     ),
                                   ],

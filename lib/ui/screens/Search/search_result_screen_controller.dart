@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen_controller.dart';
 
 import '../../../utils/helper.dart';
-import '../Home/home_screen_controller.dart';
 import 'package:zuno/services/music_service.dart';
 import 'package:zuno/ui/widgets/sort_widget.dart';
 
@@ -30,7 +29,6 @@ class SearchResultScreenController extends GetxController
   @override
   void onReady() {
     _getInitSearchResult();
-    Get.find<HomeScreenController>().whenHomeScreenOnTop();
     super.onReady();
   }
 
@@ -190,7 +188,6 @@ class SearchResultScreenController extends GetxController
     for (String item in railItems) {
       (scrollControllers[item])!.dispose();
     }
-    Get.find<HomeScreenController>().whenHomeScreenOnTop();
     tabController?.dispose();
     super.onClose();
   }

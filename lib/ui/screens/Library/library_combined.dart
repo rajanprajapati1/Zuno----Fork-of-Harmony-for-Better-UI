@@ -3,19 +3,17 @@ import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/utils/brand.dart';
 import 'package:get/get.dart';
 
-import 'package:zuno/models/playlist.dart';
+import 'package:zuno/ui/widgets/frosted_surface.dart';
 import 'package:zuno/ui/navigator.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen_controller.dart';
 import 'package:zuno/ui/widgets/content_list_widget_item.dart';
 import 'package:zuno/ui/widgets/page_title.dart';
 import 'package:zuno/ui/widgets/piped_sync_widget.dart';
 import '../../widgets/create_playlist_dialog.dart';
+import '../../widgets/music_page.dart';
 import 'library.dart';
 import 'library_controller.dart';
 
-/// Library hub: four gradient tiles (Songs, Playlists, Albums, Artists) that
-/// open their own pages, quick rows for the built-in collections, and a
-/// "Recently added" grid.
 class CombinedLibrary extends StatelessWidget {
   const CombinedLibrary({super.key});
 
@@ -32,7 +30,11 @@ class CombinedLibrary extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 200, right: 4),
+        key: const PageStorageKey('library-hub'),
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()),
+        padding:
+            EdgeInsets.only(bottom: 180 + MediaQuery.paddingOf(context).bottom),
         children: [
           PageTitle(
             'library'.tr,
@@ -42,13 +44,15 @@ class CombinedLibrary extends StatelessWidget {
                 Obx(() => (settingscrnController.isLinkedWithPiped.isTrue)
                     ? const PipedSyncWidget(padding: EdgeInsets.zero)
                     : const SizedBox.shrink()),
-                IconButton(
+                IconButton.filledTonal(
+                  style: IconButton.styleFrom(
+                      backgroundColor: kAccent.withValues(alpha: .09),
+                      foregroundColor: kAccent),
                   tooltip: "CreateNewPlaylist".tr,
-                  icon: const Icon(Icons.add, size: 28),
+                  icon: const Icon(Icons.add_rounded, size: 24),
                   onPressed: () => showDialog(
                       context: context,
-                      builder: (context) =>
-                          const CreateNRenamePlaylistPopup()),
+                      builder: (context) => const CreateNRenamePlaylistPopup()),
                 ),
               ],
             ),
@@ -58,97 +62,94 @@ class CombinedLibrary extends StatelessWidget {
             final userPlaylists = playlistsCon.libraryPlaylists
                 .where((p) => !defaultIds.contains(p.playlistId))
                 .length;
-            return GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.3,
-              children: [
-                _HubTile(
-                  index: 0,
-                  label: "songs".tr,
-                  count: songsCon.librarySongsList.length,
-                  icon: Icons.music_note_rounded,
-                  colors: const [Color(0xFF4A1FB8), Color(0xFF8E8EE5)],
-                  onTap: () => _open(context, "songs".tr,
-                      const SongsLibraryWidget(isBottomNavActive: true)),
-                ),
-                _HubTile(
-                  index: 1,
-                  label: "playlists".tr,
-                  count: userPlaylists,
-                  icon: Icons.queue_music_rounded,
-                  colors: const [Color(0xFF9E2A48), Color(0xFFFF7A8A)],
-                  onTap: () => _open(
-                      context,
-                      "playlists".tr,
-                      const PlaylistNAlbumLibraryWidget(
-                          isAlbumContent: false, isBottomNavActive: true)),
-                ),
-                _HubTile(
-                  index: 2,
-                  label: "albums".tr,
-                  count: albumsCon.libraryAlbums.length,
-                  icon: Icons.album_rounded,
-                  colors: const [Color(0xFFA8321C), Color(0xFFF59E42)],
-                  onTap: () => _open(context, "albums".tr,
-                      const PlaylistNAlbumLibraryWidget(isBottomNavActive: true)),
-                ),
-                _HubTile(
-                  index: 3,
-                  label: "artists".tr,
-                  count: artistsCon.libraryArtists.length,
-                  icon: Icons.mic_rounded,
-                  colors: const [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
-                  onTap: () => _open(context, "artists".tr,
-                      const LibraryArtistWidget(isBottomNavActive: true)),
-                ),
-              ],
-            );
+            return _LibraryGroup(children: [
+              _LibraryRow(
+                label: "songs".tr,
+                count: songsCon.librarySongsList.length,
+                icon: Icons.music_note_rounded,
+                onTap: () => _open(context, "songs".tr,
+                    const SongsLibraryWidget(isBottomNavActive: true)),
+              ),
+              _LibraryRow(
+                label: "playlists".tr,
+                count: userPlaylists,
+                icon: Icons.queue_music_rounded,
+                onTap: () => _open(
+                    context,
+                    "playlists".tr,
+                    const PlaylistNAlbumLibraryWidget(
+                        isAlbumContent: false, isBottomNavActive: true)),
+              ),
+              _LibraryRow(
+                label: "albums".tr,
+                count: albumsCon.libraryAlbums.length,
+                icon: Icons.album_outlined,
+                onTap: () => _open(context, "albums".tr,
+                    const PlaylistNAlbumLibraryWidget(isBottomNavActive: true)),
+              ),
+              _LibraryRow(
+                label: "artists".tr,
+                count: artistsCon.libraryArtists.length,
+                icon: Icons.people_alt_outlined,
+                onTap: () => _open(context, "artists".tr,
+                    const LibraryArtistWidget(isBottomNavActive: true)),
+              ),
+            ]);
           }),
-          const SizedBox(height: 22),
-          for (final (id, icon) in const [
-            ("LIBFAV", Icons.favorite_rounded),
-            ("SongDownloads", Icons.download_for_offline_rounded),
-            ("LIBRP", Icons.history_rounded),
-            ("SongsCache", Icons.offline_pin_rounded),
-          ])
-            _CollectionRow(
-              index: 4 + ["LIBFAV", "SongDownloads", "LIBRP", "SongsCache"].indexOf(id),
-              playlist: LibraryPlaylistsController.initPlst
-                  .firstWhere((p) => p.playlistId == id),
-              icon: icon,
-            ),
+          const SizedBox(height: 16),
+          _LibraryGroup(children: [
+            for (final (id, icon) in const [
+              ("LIBFAV", Icons.favorite_border_rounded),
+              ("SongDownloads", Icons.download_rounded),
+              ("LIBRP", Icons.history_rounded),
+              ("SongsCache", Icons.offline_pin_outlined),
+            ])
+              _collection(id, icon),
+          ]),
           Obx(() {
-            final recent = <dynamic>[
-              ...playlistsCon.libraryPlaylists
-                  .where((p) => !defaultIds.contains(p.playlistId)),
-              ...albumsCon.libraryAlbums,
-            ].reversed.take(6).toList();
-            if (recent.isEmpty) return const SizedBox.shrink();
+            // These collections are sorted independently and have no shared
+            // date field. Give both a place in the preview.
+            final albums = albumsCon.libraryAlbums.reversed.take(6).toList();
+            final playlists = playlistsCon.libraryPlaylists.reversed
+                .where((p) => !defaultIds.contains(p.playlistId))
+                .take(6)
+                .toList();
+            final preview = [
+              for (var i = 0; i < 6; i++) ...[
+                if (i < albums.length) albums[i],
+                if (i < playlists.length) playlists[i],
+              ],
+            ].take(6);
+            if (preview.isEmpty) return const SizedBox.shrink();
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 30, bottom: 14, left: 2),
-                  child: Text("Recently added",
+                  child: Text(
+                      [
+                        if (albums.isNotEmpty) "albums".tr,
+                        if (playlists.isNotEmpty) "playlists".tr,
+                      ].join('  ·  '),
                       style: sectionFont(
-                          color: Theme.of(context).textTheme.titleMedium?.color)),
+                          color:
+                              Theme.of(context).textTheme.titleMedium?.color)),
                 ),
                 LayoutBuilder(builder: (context, c) {
-                  final w = (c.maxWidth - 20) / 3;
+                  final columns = (c.maxWidth / 165).round().clamp(2, 6);
+                  final w = (c.maxWidth - 14 * (columns - 1)) / columns;
                   return Wrap(
-                    spacing: 10,
+                    spacing: 14,
                     runSpacing: 16,
                     children: [
-                      for (final item in recent)
+                      for (final item in preview)
                         SizedBox(
                           width: w,
-                          height: w + 44,
-                          child: _SizedCard(content: item, size: w),
+                          child: FittedBox(
+                            fit: BoxFit.fitWidth,
+                            child: ContentListItem(
+                                content: item, isLibraryItem: true),
+                          ),
                         ),
                     ],
                   );
@@ -161,144 +162,97 @@ class CombinedLibrary extends StatelessWidget {
     );
   }
 
+  Widget _collection(String id, IconData icon) {
+    final playlist = LibraryPlaylistsController.initPlst
+        .firstWhere((p) => p.playlistId == id);
+    return _LibraryRow(
+        label: playlist.title,
+        icon: icon,
+        onTap: () => Get.toNamed(ScreenNavigationSetup.playlistScreen,
+            id: ScreenNavigationSetup.id, arguments: [playlist, id]));
+  }
+
   void _open(BuildContext context, String title, Widget child) {
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => _LibrarySectionPage(title: title, child: child)));
+        builder: (_) =>
+            MusicPage(child: _LibrarySectionPage(title: title, child: child))));
   }
 }
 
-/// Square gradient tile, same look as the Liked Songs cover.
-class _HubTile extends StatelessWidget {
-  const _HubTile(
-      {required this.label,
-      required this.count,
-      required this.icon,
-      required this.colors,
-      required this.onTap,
-      this.index = 0});
-  final String label;
-  final int count;
-  final IconData icon;
-  final List<Color> colors;
-  final VoidCallback onTap;
-  final int index;
+class _LibraryGroup extends StatelessWidget {
+  const _LibraryGroup({required this.children});
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return PressScale(child: Material(
-      borderRadius: BorderRadius.circular(2),
-      clipBehavior: Clip.hardEdge,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-          ),
-        ),
+    // The page behind the groups is flat, so no backdrop pass is needed.
+    return FrostedSurface(
+        blur: 0,
+        radius: 22,
+        child: Column(children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0)
+              const Divider(
+                  height: 1, thickness: .5, indent: 54, endIndent: 16),
+            child,
+          ],
+        ]));
+  }
+}
+
+class _LibraryRow extends StatelessWidget {
+  const _LibraryRow(
+      {required this.label,
+      required this.icon,
+      required this.onTap,
+      this.count});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ink = scheme.onSurface;
+    final accent = scheme.brightness == Brightness.dark
+        ? const Color(0xFFFF6985)
+        : kAccent;
+    return PressScale(
+        scale: .985,
         child: InkWell(
           onTap: onTap,
-          child: Stack(
-            children: [
-              // large faint icon for depth
-              Positioned(
-                right: -14,
-                bottom: -14,
-                child: Icon(icon,
-                    size: 96, color: Colors.white.withOpacity(0.16)),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(icon, size: 26, color: Colors.white),
-                    const Spacer(),
-                    Text(label,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.4)),
-                    const SizedBox(height: 2),
-                    Text("$count ${count == 1 ? 'item' : 'items'}",
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(children: [
+                Icon(icon, size: 24, color: accent),
+                const SizedBox(width: 14),
+                Expanded(
+                    child: Text(label,
                         style: TextStyle(
-                            color: Colors.white.withOpacity(0.75),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    )).appear(index: index);
-  }
-}
-
-/// Flat row for a built-in collection: icon, name, chevron.
-class _CollectionRow extends StatelessWidget {
-  const _CollectionRow(
-      {required this.playlist, required this.icon, this.index = 0});
-  final Playlist playlist;
-  final IconData icon;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = Theme.of(context).textTheme.titleMedium?.color ?? Colors.white;
-    return PressScale(
-        scale: 0.98,
-        child: InkWell(
-      onTap: () => Get.toNamed(ScreenNavigationSetup.playlistScreen,
-          id: ScreenNavigationSetup.id,
-          arguments: [playlist, playlist.playlistId]),
-      child: Container(
-        height: 56,
-        decoration: BoxDecoration(
-          border: Border(
-              bottom: BorderSide(color: Colors.white.withOpacity(0.07))),
-        ),
-        child: Row(
-          children: [
-            const SizedBox(width: 2),
-            Icon(icon, size: 24, color: fg.withOpacity(0.85)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(playlist.title,
-                  style: TextStyle(
-                      color: fg,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -0.2)),
+                            color: ink,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 17,
+                            letterSpacing: -.25))),
+                if (count != null) ...[
+                  const SizedBox(width: 8),
+                  Text('$count',
+                      style: TextStyle(
+                          fontSize: 15, color: ink.withValues(alpha: .6))),
+                ],
+                const SizedBox(width: 6),
+                Icon(Icons.chevron_right_rounded,
+                    size: 21, color: ink.withValues(alpha: .35)),
+              ]),
             ),
-            Icon(Icons.chevron_right_rounded,
-                size: 24, color: fg.withOpacity(0.4)),
-          ],
-        ),
-      ),
-    )).appear(index: index);
+          ),
+        ));
   }
 }
 
-/// ContentListItem squeezed to the grid cell width.
-class _SizedCard extends StatelessWidget {
-  const _SizedCard({required this.content, required this.size});
-  final dynamic content;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.contain,
-      alignment: Alignment.topLeft,
-      child: ContentListItem(content: content, isLibraryItem: true),
-    );
-  }
-}
-
-/// Full page for one library section, opened from a hub tile.
+/// Full page for one library section, opened from a library row.
 class _LibrarySectionPage extends StatelessWidget {
   const _LibrarySectionPage({required this.title, required this.child});
   final String title;
@@ -319,10 +273,14 @@ class _LibrarySectionPage extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               const SizedBox(width: 4),
-              Text(title,
-                  style: headerFont(
-                      size: 32,
-                      color: Theme.of(context).textTheme.titleMedium?.color)),
+              Expanded(
+                  child: Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: headerFont(
+                          size: 27,
+                          color:
+                              Theme.of(context).textTheme.titleMedium?.color))),
             ],
           ),
           Expanded(child: child),

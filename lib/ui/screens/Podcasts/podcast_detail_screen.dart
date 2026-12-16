@@ -55,7 +55,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
     final list = _newestFirst ? _episodes : _episodes.reversed.toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D10),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -89,7 +89,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                         style: const TextStyle(
                           fontSize: 23,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                          color: kInk,
                           height: 1.2,
                         ),
                       ),
@@ -98,7 +98,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                         show.author,
                         style: TextStyle(
                           fontSize: 14.5,
-                          color: Colors.white.withValues(alpha: 0.65),
+                          color: kInk.withValues(alpha: 0.65),
                         ),
                       ),
                     ],
@@ -117,7 +117,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                       : Container(
                           width: 84,
                           height: 84,
-                          color: Colors.white10,
+                          color: Colors.black12,
                           child: const Icon(Icons.podcasts_rounded,
                               color: kAccent, size: 32),
                         ),
@@ -143,7 +143,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                       side: BorderSide(
                         color: sub
                             ? kAccent.withValues(alpha: 0.5)
-                            : Colors.white24,
+                            : Colors.black26,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(100),
@@ -168,7 +168,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
-                  color: Colors.white.withValues(alpha: 0.68),
+                  color: kInk.withValues(alpha: 0.68),
                 ),
               ),
             ),
@@ -176,7 +176,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
           Divider(
             height: 1,
             thickness: 0.8,
-            color: Colors.white.withValues(alpha: 0.10),
+            color: kInk.withValues(alpha: 0.10),
           ),
 
           Padding(
@@ -189,14 +189,14 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                     style: const TextStyle(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      color: kInk,
                     ),
                   ),
                 ),
                 IconButton(
                   tooltip: _newestFirst ? 'Newest first' : 'Oldest first',
                   icon: const Icon(Icons.swap_vert_rounded,
-                      color: Colors.white70, size: 22),
+                      color: Colors.black87, size: 22),
                   onPressed: () =>
                       setState(() => _newestFirst = !_newestFirst),
                 ),
@@ -216,7 +216,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                 child: Column(
                   children: [
                     Text(_error!,
-                        style: const TextStyle(color: Colors.white70)),
+                        style: const TextStyle(color: Colors.black87)),
                     const SizedBox(height: 10),
                     ElevatedButton(onPressed: _load, child: const Text('Retry')),
                   ],
@@ -240,7 +240,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.55),
+                            color: kInk.withValues(alpha: 0.55),
                           ),
                         ),
                       const SizedBox(height: 4),
@@ -251,7 +251,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                         style: const TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: kInk,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -262,7 +262,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(17),
-                              border: Border.all(color: Colors.white24),
+                              border: Border.all(color: Colors.black26),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -277,7 +277,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: kInk,
                                   ),
                                 ),
                               ],
@@ -292,7 +292,7 @@ class _PodcastDetailScreenState extends State<PodcastDetailScreen> {
               Divider(
                 height: 1,
                 thickness: 0.6,
-                color: Colors.white.withValues(alpha: 0.08),
+                color: kInk.withValues(alpha: 0.08),
               ),
             ],
         ],

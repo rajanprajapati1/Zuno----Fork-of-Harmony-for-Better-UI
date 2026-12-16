@@ -173,7 +173,7 @@ class ExploreScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Explore', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Explore', style: TextStyle(fontWeight: FontWeight.w600)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () {
@@ -267,7 +267,7 @@ class _TabChip extends StatelessWidget {
             border: Border.all(
               color: selected
                   ? activeColor
-                  : Colors.white.withValues(alpha: 0.1),
+                  : Theme.of(context).dividerColor,
             ),
           ),
           child: Row(

@@ -66,12 +66,12 @@ class _BooksHomeState extends State<BooksHome> {
     };
 
     return Theme(
-      data: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0D0D10),
-        colorScheme: const ColorScheme.dark(
+      data: ThemeData.light().copyWith(
+        scaffoldBackgroundColor: Colors.white,
+        colorScheme: const ColorScheme.light(
           primary: kAccent,
           secondary: kAccentDeep,
-          surface: Color(0xFF16161B),
+          surface: kGrouped,
         ),
       ),
       child: ZunoSyncDrawerHost(
@@ -82,7 +82,7 @@ class _BooksHomeState extends State<BooksHome> {
           onRecents: () => setState(() => _selectedIndex = 3),
         ),
         child: Scaffold(
-          backgroundColor: const Color(0xFF0D0D10),
+          backgroundColor: Colors.white,
           extendBody: !isWide,
           body: isWide
               ? Row(
@@ -121,12 +121,12 @@ class _BooksHomeState extends State<BooksHome> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.white.withValues(alpha: 0.08),
-                Colors.white.withValues(alpha: 0.14),
+                Colors.white.withValues(alpha: 0.90),
+                Colors.white.withValues(alpha: 0.90),
               ],
             ),
             border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+              top: BorderSide(color: kInk.withValues(alpha: 0.10)),
             ),
           ),
           child: Row(
@@ -143,8 +143,8 @@ class _BooksHomeState extends State<BooksHome> {
                               ? _navItems[i].activeIcon
                               : _navItems[i].icon,
                           color: _selectedIndex == i
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.5),
+                              ? kInk
+                              : kInk.withValues(alpha: 0.5),
                           size: 22,
                         ),
                         const SizedBox(height: 2),
@@ -156,8 +156,8 @@ class _BooksHomeState extends State<BooksHome> {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: _selectedIndex == i
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.5),
+                                ? kInk
+                                : kInk.withValues(alpha: 0.5),
                           ),
                         ),
                       ],
@@ -177,7 +177,7 @@ class _BooksHomeState extends State<BooksHome> {
       height: double.infinity,
       margin: const EdgeInsets.only(top: 8, bottom: 8, right: 4),
       decoration: const BoxDecoration(
-        color: Color(0xFF121216),
+        color: kGrouped,
         borderRadius: BorderRadius.only(
           topRight: Radius.circular(28),
           bottomRight: Radius.circular(28),
@@ -193,7 +193,7 @@ class _BooksHomeState extends State<BooksHome> {
               children: [
                 Image.asset('assets/logo.png', width: 32, height: 32),
                 const SizedBox(width: 10),
-                Text('Zuno', style: headerFont(size: 24, color: Colors.white)),
+                Text('Zuno', style: headerFont(size: 24, color: kInk)),
               ],
             ),
           ),
@@ -231,7 +231,7 @@ class _BooksHomeState extends State<BooksHome> {
             child: TextButton.icon(
               onPressed: SessionGuard.confirmLogout,
               style: TextButton.styleFrom(
-                foregroundColor: Colors.white.withValues(alpha: 0.55),
+                foregroundColor: kInk.withValues(alpha: 0.55),
               ),
               icon: const Icon(Icons.logout_rounded, size: 17),
               label: Text(
@@ -362,7 +362,7 @@ class _BooksDiscoverTabState extends State<_BooksDiscoverTab> {
                 style: GoogleFonts.newsreader(
                   fontSize: 32,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: kInk,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -376,7 +376,7 @@ class _BooksDiscoverTabState extends State<_BooksDiscoverTab> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13.5,
-                    color: Colors.white.withValues(alpha: 0.55),
+                    color: kInk.withValues(alpha: 0.55),
                   ),
                 );
               }),
@@ -472,7 +472,7 @@ class _BooksDiscoverTabState extends State<_BooksDiscoverTab> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A20),
+        backgroundColor: kGrouped,
         title: const Text('Yearly Reading Goal'),
         content: TextField(
           controller: ctrl,
@@ -581,7 +581,7 @@ class _ShowcaseCover extends StatelessWidget {
                 ? CachedNetworkImage(
                     imageUrl: book.coverUrl!,
                     fit: BoxFit.cover,
-                    placeholder: (_, __) => Container(color: Colors.white10),
+                    placeholder: (_, __) => Container(color: Colors.black12),
                   )
                 : _FallbackCover(book: book),
           ),
@@ -612,9 +612,9 @@ class _ReadingStatsCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF16161B),
+          color: kGrouped,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: kInk.withValues(alpha: 0.08)),
         ),
         child: Row(
           children: [
@@ -650,9 +650,9 @@ class _ReadingGoalCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         decoration: BoxDecoration(
-          color: const Color(0xFF16161B),
+          color: kGrouped,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: kInk.withValues(alpha: 0.08)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -671,7 +671,7 @@ class _ReadingGoalCard extends StatelessWidget {
                   '$finished / $goal books',
                   style: TextStyle(
                     fontSize: 12.5,
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: kInk.withValues(alpha: 0.6),
                   ),
                 ),
               ],
@@ -682,7 +682,7 @@ class _ReadingGoalCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: pct,
                 minHeight: 6,
-                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                backgroundColor: kInk.withValues(alpha: 0.08),
                 color: kAccent,
               ),
             ),
@@ -708,7 +708,7 @@ class _StatTile extends StatelessWidget {
             style: GoogleFonts.newsreader(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
           const SizedBox(height: 2),
@@ -716,7 +716,7 @@ class _StatTile extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.55),
+              color: kInk.withValues(alpha: 0.55),
             ),
           ),
         ],
@@ -731,7 +731,7 @@ class _StatDivider extends StatelessWidget {
     return Container(
       width: 1,
       height: 28,
-      color: Colors.white.withValues(alpha: 0.08),
+      color: kInk.withValues(alpha: 0.08),
     );
   }
 }
@@ -751,7 +751,7 @@ class _SectionHeaderRow extends StatelessWidget {
             style: GoogleFonts.newsreader(
               fontSize: 21,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
         ),
@@ -759,7 +759,7 @@ class _SectionHeaderRow extends StatelessWidget {
           subtitle,
           style: TextStyle(
             fontSize: 12.5,
-            color: Colors.white.withValues(alpha: 0.5),
+            color: kInk.withValues(alpha: 0.5),
           ),
         ),
       ],
@@ -782,9 +782,9 @@ class _EditorialBookRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF16161B),
+              color: kGrouped,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+              border: Border.all(color: kInk.withValues(alpha: 0.07)),
             ),
             child: Row(
               children: [
@@ -802,7 +802,7 @@ class _EditorialBookRow extends StatelessWidget {
                         : Container(
                             width: 52,
                             height: 76,
-                            color: Colors.white10,
+                            color: Colors.black12,
                             child: const Icon(Icons.menu_book_rounded,
                                 color: kAccent),
                           ),
@@ -820,7 +820,7 @@ class _EditorialBookRow extends StatelessWidget {
                         style: GoogleFonts.newsreader(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: kInk,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -830,7 +830,7 @@ class _EditorialBookRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: Colors.white.withValues(alpha: 0.55),
+                          color: kInk.withValues(alpha: 0.55),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -864,7 +864,7 @@ class _EditorialBookRow extends StatelessWidget {
                       : Get.to(() => BookDetailScreen(book: book)),
                   icon: Icon(
                     Icons.chevron_right_rounded,
-                    color: Colors.white.withValues(alpha: 0.5),
+                    color: kInk.withValues(alpha: 0.5),
                   ),
                 ),
               ],
@@ -893,7 +893,7 @@ class _BookShelf extends StatelessWidget {
             style: GoogleFonts.newsreader(
               fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
           const SizedBox(height: 12),
@@ -936,7 +936,7 @@ class _BookCard extends StatelessWidget {
                         height: 166,
                         fit: BoxFit.cover,
                         placeholder: (_, __) =>
-                            Container(color: Colors.white10),
+                            Container(color: Colors.black12),
                         errorWidget: (_, __, ___) => _FallbackCover(book: book),
                       )
                     : _FallbackCover(book: book),
@@ -955,7 +955,7 @@ class _BookCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: Colors.white.withValues(alpha: 0.55),
+                  color: kInk.withValues(alpha: 0.55),
                 ),
               ),
             ],
@@ -976,7 +976,7 @@ class _FallbackCover extends StatelessWidget {
       width: 118,
       height: 166,
       padding: const EdgeInsets.all(10),
-      color: Colors.white.withValues(alpha: 0.08),
+      color: kInk.withValues(alpha: 0.08),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -1060,7 +1060,7 @@ class _BooksGenresTabState extends State<_BooksGenresTab> {
             style: GoogleFonts.newsreader(
               fontSize: 32,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
         ),
@@ -1083,8 +1083,8 @@ class _BooksGenresTabState extends State<_BooksGenresTab> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: active
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.08),
+                        ? kInk
+                        : kInk.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
@@ -1092,7 +1092,7 @@ class _BooksGenresTabState extends State<_BooksGenresTab> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: active ? Colors.black : Colors.white70,
+                      color: active ? Colors.white : Colors.black87,
                     ),
                   ),
                 ),
@@ -1180,7 +1180,7 @@ class _BooksSearchTabState extends State<_BooksSearchTab> {
             style: GoogleFonts.newsreader(
               fontSize: 32,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
         ),
@@ -1194,7 +1194,7 @@ class _BooksSearchTabState extends State<_BooksSearchTab> {
               hintText: 'Title, author, ISBN, or topic…',
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
-              fillColor: const Color(0xFF16161B),
+              fillColor: kGrouped,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide.none,
@@ -1239,7 +1239,7 @@ class _BooksSearchTabState extends State<_BooksSearchTab> {
                             ? 'Search millions of free & catalog books'
                             : 'No matching books found',
                         style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.55)),
+                            color: kInk.withValues(alpha: 0.55)),
                       ),
                     )
                   : ListView.builder(
@@ -1273,7 +1273,7 @@ class _FilterPill extends StatelessWidget {
         duration: 180.ms,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? Colors.white : Colors.white.withValues(alpha: 0.08),
+          color: active ? kInk : kInk.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(100),
         ),
         child: Text(
@@ -1281,7 +1281,7 @@ class _FilterPill extends StatelessWidget {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
-            color: active ? Colors.black : Colors.white70,
+            color: active ? Colors.white : Colors.black87,
           ),
         ),
       ),
@@ -1306,7 +1306,7 @@ class _BooksLibraryTab extends StatelessWidget {
             style: GoogleFonts.newsreader(
               fontSize: 32,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
         ),
@@ -1318,7 +1318,7 @@ class _BooksLibraryTab extends StatelessWidget {
                 child: Text(
                   'No saved or downloaded books yet.\nBookmark or download a book to see it here.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
+                  style: TextStyle(color: kInk.withValues(alpha: 0.55)),
                 ),
               );
             }
@@ -1383,14 +1383,14 @@ class _SidebarTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(100),
             color: selected
-                ? Colors.white.withValues(alpha: 0.08)
+                ? kInk.withValues(alpha: 0.08)
                 : Colors.transparent,
           ),
           child: Row(
             children: [
               Icon(
                 selected ? item.activeIcon : item.icon,
-                color: selected ? Colors.white : Colors.grey[500],
+                color: selected ? kInk : Colors.grey[500],
                 size: 20,
               ),
               const SizedBox(width: 12),
@@ -1399,7 +1399,7 @@ class _SidebarTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? Colors.white : Colors.grey[500],
+                  color: selected ? kInk : Colors.grey[500],
                 ),
               ),
             ],
@@ -1430,9 +1430,9 @@ class _SidebarSwitchButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: kInk.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            border: Border.all(color: kInk.withValues(alpha: 0.12)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1442,7 +1442,7 @@ class _SidebarSwitchButton extends StatelessWidget {
               Text(
                 label,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: kInk,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                 ),

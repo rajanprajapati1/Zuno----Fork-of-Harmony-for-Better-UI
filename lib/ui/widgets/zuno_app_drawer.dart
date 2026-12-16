@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -79,7 +80,7 @@ class ZunoAppDrawer extends StatelessWidget {
 
     return Drawer(
       width: 300,
-      backgroundColor: const Color(0xFF1E1E1E),
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       child: SafeArea(
         child: Column(
@@ -97,11 +98,11 @@ class ZunoAppDrawer extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 22,
-                      backgroundColor: const Color(0xFFE06D3B),
+                      backgroundColor: kAccent,
                       child: Text(
                         initial,
                         style: const TextStyle(
-                          color: Colors.black,
+                          color: Colors.white,
                           fontWeight: FontWeight.w700,
                           fontSize: 18,
                         ),
@@ -117,7 +118,7 @@ class ZunoAppDrawer extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: kInk,
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),
@@ -128,7 +129,7 @@ class ZunoAppDrawer extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.55),
+                              color: kInk.withValues(alpha: 0.55),
                               fontSize: 12.5,
                             ),
                           ),
@@ -142,7 +143,7 @@ class ZunoAppDrawer extends StatelessWidget {
             Divider(
               height: 1,
               thickness: 0.6,
-              color: Colors.white.withValues(alpha: 0.08),
+              color: kInk.withValues(alpha: 0.08),
             ),
 
             // Mode switchers row (circular avatars matching Spotify account row)
@@ -154,7 +155,7 @@ class ZunoAppDrawer extends StatelessWidget {
                   _ModeBubble(
                     icon: Icons.music_note_rounded,
                     label: 'Music',
-                    color: const Color(0xFF1ED760),
+                    color: const Color(0xFFD91E49),
                     active: currentMode == 'music',
                     onTap: () => _switchMode(context, 'music'),
                   ),
@@ -170,7 +171,7 @@ class ZunoAppDrawer extends StatelessWidget {
                   _ModeBubble(
                     icon: Icons.menu_book_rounded,
                     label: 'Books',
-                    color: const Color(0xFFF3C307),
+                    color: const Color(0xFF966600),
                     active: currentMode == 'books',
                     onTap: () => _switchMode(context, 'books'),
                   ),
@@ -225,7 +226,7 @@ class ZunoAppDrawer extends StatelessWidget {
             Divider(
               height: 1,
               thickness: 0.6,
-              color: Colors.white.withValues(alpha: 0.08),
+              color: kInk.withValues(alpha: 0.08),
             ),
             _DrawerMenuTile(
               icon: Icons.logout_rounded,
@@ -270,7 +271,7 @@ class _ModeBubble extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: active ? Colors.white : Colors.transparent,
+                color: active ? kInk : Colors.transparent,
                 width: 2,
               ),
             ),
@@ -278,11 +279,11 @@ class _ModeBubble extends StatelessWidget {
               radius: 22,
               backgroundColor: active
                   ? color
-                  : Colors.white.withValues(alpha: 0.1),
+                  : kInk.withValues(alpha: 0.1),
               child: Icon(
                 icon,
                 size: 21,
-                color: active ? Colors.black : Colors.white70,
+                color: active ? Colors.white : Colors.black87,
               ),
             ),
           ),
@@ -292,7 +293,7 @@ class _ModeBubble extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? Colors.white : Colors.white60,
+              color: active ? kInk : Colors.black54,
             ),
           ),
         ],
@@ -316,11 +317,11 @@ class _DrawerMenuTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
-      leading: Icon(icon, color: Colors.white, size: 24),
+      leading: Icon(icon, color: kInk, size: 24),
       title: Text(
         label,
         style: const TextStyle(
-          color: Colors.white,
+          color: kInk,
           fontSize: 15.5,
           fontWeight: FontWeight.w500,
         ),
@@ -524,7 +525,7 @@ class _ZunoSyncDrawerHostState extends State<ZunoSyncDrawerHost>
           child: child!,
         ),
         child: ColoredBox(
-          color: const Color(0xFF1E1E1E),
+          color: Colors.white,
           child: Stack(
             children: [
               Positioned(

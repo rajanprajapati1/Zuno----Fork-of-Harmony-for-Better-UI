@@ -9,7 +9,6 @@ import '../../../models/artist.dart';
 import '../../../utils/helper.dart';
 import '../Library/library_controller.dart';
 import 'package:zuno/services/music_service.dart';
-import 'package:zuno/ui/screens/Home/home_screen_controller.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen_controller.dart';
 
 class ArtistScreenController extends GetxController
@@ -52,12 +51,6 @@ class ArtistScreenController extends GetxController
       });
     }
     super.onInit();
-  }
-
-  @override
-  void onReady() {
-    Get.find<HomeScreenController>().whenHomeScreenOnTop();
-    super.onReady();
   }
 
   _init(bool isIdOnly, dynamic artist) {
@@ -284,7 +277,6 @@ class ArtistScreenController extends GetxController
     albumScrollController.dispose();
     singlesScrollController.dispose();
     tabController?.dispose();
-    Get.find<HomeScreenController>().whenHomeScreenOnTop();
     super.onClose();
   }
 }

@@ -11,19 +11,21 @@ class PageTitle extends StatelessWidget {
 
   /// Space above the title: status bar + the same gap Home uses.
   static double topPadding(BuildContext context) =>
-      MediaQuery.of(context).padding.top + 28;
+      MediaQuery.of(context).padding.top + 10;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(top: topPadding(context), left: 2, right: 4),
-      child: SizedBox(
-        height: 48,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: headerFont(
                     color: Theme.of(context).textTheme.titleLarge?.color),
               ),
@@ -36,7 +38,7 @@ class PageTitle extends StatelessWidget {
   }
 }
 
-/// Flat, square filter chip (selected = light fill, dark text).
+/// Filter for a section of the library.
 class SquareChip extends StatelessWidget {
   const SquareChip(
       {super.key,
@@ -56,15 +58,17 @@ class SquareChip extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.white.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(2),
+          color: selected ? kAccent : Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
-            color: selected ? Colors.black : Colors.white.withOpacity(0.9),
+            color: selected
+                ? Colors.white
+                : Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ),

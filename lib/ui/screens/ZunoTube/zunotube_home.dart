@@ -53,16 +53,16 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
     };
 
     return Theme(
-      data: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF0D0D10),
-        colorScheme: const ColorScheme.dark(
+      data: ThemeData.light().copyWith(
+        scaffoldBackgroundColor: Colors.white,
+        colorScheme: const ColorScheme.light(
           primary: Color(0xFFFF0033),
           secondary: kAccent,
-          surface: Color(0xFF16161B),
+          surface: kGrouped,
         ),
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF0D0D10),
+        backgroundColor: Colors.white,
         extendBody: !isWide,
         drawerEdgeDragWidth: 48,
         drawer: ZunoAppDrawer(
@@ -106,12 +106,12 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.white.withValues(alpha: 0.08),
-                Colors.white.withValues(alpha: 0.14),
+                Colors.white.withValues(alpha: 0.90),
+                Colors.white.withValues(alpha: 0.90),
               ],
             ),
             border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+              top: BorderSide(color: kInk.withValues(alpha: 0.10)),
             ),
           ),
           child: Row(
@@ -128,8 +128,8 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                               ? _navItems[i].activeIcon
                               : _navItems[i].icon,
                           color: _selectedIndex == i
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.5),
+                              ? kInk
+                              : kInk.withValues(alpha: 0.5),
                           size: 22,
                         ),
                         const SizedBox(height: 2),
@@ -141,8 +141,8 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: _selectedIndex == i
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.5),
+                                ? kInk
+                                : kInk.withValues(alpha: 0.5),
                           ),
                         ),
                       ],
@@ -162,7 +162,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
       height: double.infinity,
       margin: const EdgeInsets.only(top: 8, bottom: 8, right: 4),
       decoration: const BoxDecoration(
-        color: Color(0xFF121216),
+        color: kGrouped,
         borderRadius: BorderRadius.only(
           topRight: Radius.circular(28),
           bottomRight: Radius.circular(28),
@@ -180,7 +180,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                     color: Color(0xFFFF0033), size: 30),
                 const SizedBox(width: 10),
                 Text('ZunoTube',
-                    style: headerFont(size: 22, color: Colors.white)),
+                    style: headerFont(size: 22, color: kInk)),
               ],
             ),
           ),
@@ -201,7 +201,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(100),
                           color: _selectedIndex == i
-                              ? Colors.white.withValues(alpha: 0.08)
+                              ? kInk.withValues(alpha: 0.08)
                               : Colors.transparent,
                         ),
                         child: Row(
@@ -211,7 +211,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                                   ? _navItems[i].activeIcon
                                   : _navItems[i].icon,
                               color: _selectedIndex == i
-                                  ? Colors.white
+                                  ? kInk
                                   : Colors.grey[500],
                               size: 20,
                             ),
@@ -224,7 +224,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: _selectedIndex == i
-                                    ? Colors.white
+                                    ? kInk
                                     : Colors.grey[500],
                               ),
                             ),
@@ -263,7 +263,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
             child: TextButton.icon(
               onPressed: SessionGuard.confirmLogout,
               style: TextButton.styleFrom(
-                foregroundColor: Colors.white.withValues(alpha: 0.55),
+                foregroundColor: kInk.withValues(alpha: 0.55),
               ),
               icon: const Icon(Icons.logout_rounded, size: 17),
               label: const Text('Log out', style: TextStyle(fontSize: 12.5)),
@@ -337,8 +337,8 @@ class _ZunoTubeFeedTabState extends State<_ZunoTubeFeedTab> {
                 'ZunoTube',
                 style: TextStyle(
                   fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  color: kInk,
                 ),
               ),
             ],
@@ -362,8 +362,8 @@ class _ZunoTubeFeedTabState extends State<_ZunoTubeFeedTab> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: active
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.08),
+                        ? kInk
+                        : kInk.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -371,7 +371,7 @@ class _ZunoTubeFeedTabState extends State<_ZunoTubeFeedTab> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: active ? Colors.black : Colors.white70,
+                      color: active ? Colors.white : Colors.black87,
                     ),
                   ),
                 ),
@@ -446,7 +446,7 @@ class _ZunoTubeSearchTabState extends State<_ZunoTubeSearchTab> {
               hintText: 'Search YouTube…',
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
-              fillColor: const Color(0xFF1C1C22),
+              fillColor: kGrouped,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(100),
                 borderSide: BorderSide.none,
@@ -488,7 +488,7 @@ class _ZunoTubeLibraryTab extends StatelessWidget {
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: kInk,
             ),
           ),
           const SizedBox(height: 16),
@@ -497,7 +497,7 @@ class _ZunoTubeLibraryTab extends StatelessWidget {
           const SizedBox(height: 8),
           if (saved.isEmpty)
             Text('No saved videos yet.',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.55)))
+                style: TextStyle(color: kInk.withValues(alpha: 0.55)))
           else
             for (final v in saved) _YouTubeFeedCard(video: v),
           const SizedBox(height: 20),
@@ -506,7 +506,7 @@ class _ZunoTubeLibraryTab extends StatelessWidget {
           const SizedBox(height: 8),
           if (hist.isEmpty)
             Text('No watch history yet.',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.55)))
+                style: TextStyle(color: kInk.withValues(alpha: 0.55)))
           else
             for (final v in hist) _YouTubeFeedCard(video: v),
         ],
@@ -538,7 +538,7 @@ class _YouTubeFeedCard extends StatelessWidget {
                     child: CachedNetworkImage(
                       imageUrl: video.thumbnailUrl,
                       fit: BoxFit.cover,
-                      placeholder: (_, __) => Container(color: Colors.white10),
+                      placeholder: (_, __) => Container(color: Colors.black12),
                     ),
                   ),
                 ),
@@ -570,7 +570,7 @@ class _YouTubeFeedCard extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: kInk,
               ),
             ),
             const SizedBox(height: 4),
@@ -584,7 +584,7 @@ class _YouTubeFeedCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12.5,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: kInk.withValues(alpha: 0.6),
               ),
             ),
           ],
@@ -621,9 +621,9 @@ class _SwitchPill extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: kInk.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+            border: Border.all(color: kInk.withValues(alpha: 0.12)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -632,7 +632,7 @@ class _SwitchPill extends StatelessWidget {
               const SizedBox(width: 8),
               Text(label,
                   style: const TextStyle(
-                      color: Colors.white,
+                      color: kInk,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600)),
             ],

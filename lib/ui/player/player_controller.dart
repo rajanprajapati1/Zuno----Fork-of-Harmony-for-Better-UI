@@ -122,12 +122,14 @@ class PlayerController extends GetxController
     isQueueLoopModeEnabled.value =
         appPrefs.get("queueLoopModeEnabled") ?? false;
 
-    if (GetPlatform.isDesktop) {
-      setVolume(appPrefs.get("volume") ?? 100);
-    }
+    final savedVolume = appPrefs.get("volume");
+    if (savedVolume is int) setVolume(savedVolume.clamp(0, 100));
 
     ever(currentSong, (MediaItem? song) {
-      if (isVideoMode.isTrue && song != null && _videoLoadedSongId != song.id) {
+      if (!isVideoMode.value) return;
+      if (song == null) {
+        closeVideo();
+      } else if (_videoSongId != song.id) {
         _loadVideoForSong(song);
       }
     });
@@ -160,6 +162,7 @@ class PlayerController extends GetxController
 
   void panellistener(double x) {
     playerPanelPosition.value = x;
+    if (x == 0 && isVideoMode.value) closeVideo();
     if (x >= 0 && x <= 0.2) {
       playerPaneOpacity.value = 1 - (x * 5);
       isPlayerpanelTopVisible.value = true;
@@ -281,7 +284,17 @@ class PlayerController extends GetxController
         printINFO(mediaItem.title);
         _newSongFlag = true;
         isCurrentSongBuffered.value = false;
+        final changed = currentSong.value?.id != mediaItem.id;
         currentSong.value = mediaItem;
+        if (changed) {
+          lyrics.value = {"synced": "", "plainLyrics": ""};
+          isLyricsLoading.value = false;
+          if (showLyricsflag.value && !isDesktopLyricsDialogOpen) {
+            unawaited(_loadLyrics(mediaItem));
+          } else {
+            showLyricsflag.value = false;
+          }
+        }
         currentSongIndex.value = currentQueue
             .indexWhere((element) => element.id == currentSong.value!.id);
         await _checkFav();
@@ -289,8 +302,6 @@ class PlayerController extends GetxController
         if (isRadioModeOn && (currentSong.value!.id == currentQueue.last.id)) {
           await _addRadioContinuation(radioInitiatorItem!);
         }
-        lyrics.value = {"synced": "", "plainLyrics": ""};
-        showLyricsflag.value = false;
         if (isDesktopLyricsDialogOpen) {
           Navigator.pop(Get.context!);
         }
@@ -355,6 +366,7 @@ class PlayerController extends GetxController
   Future<void> pushSongToQueue(MediaItem? mediaItem,
       {String? playlistid, bool radio = false}) async {
     final queueRequest = ++_queueRequestId;
+
     /// update playing from value
     playinfrom.value = PlaylingFrom(
         type: PlaylingFromType.SELECTION,
@@ -777,7 +789,11 @@ class PlayerController extends GetxController
   Future<void> showLyrics() async {
     showLyricsflag.value = !showLyricsflag.value;
     final song = currentSong.value;
-    if (song == null) return;
+    if (song == null || isLyricsLoading.value) return;
+    await _loadLyrics(song);
+  }
+
+  Future<void> _loadLyrics(MediaItem song) async {
     if (((lyrics["synced"]?.toString() ?? "").isEmpty &&
             (lyrics['plainLyrics']?.toString() ?? "").isEmpty) &&
         showLyricsflag.value) {
@@ -802,9 +818,8 @@ class PlayerController extends GetxController
           if (currentSong.value?.id != songId) return;
           lyrics.value = {
             "synced": "",
-            "plainLyrics": (lyrics_?.toString().isNotEmpty ?? false)
-                ? lyrics_
-                : "NA"
+            "plainLyrics":
+                (lyrics_?.toString().isNotEmpty ?? false) ? lyrics_ : "NA"
           };
         } else {
           lyrics.value = {"synced": "", "plainLyrics": "NA"};
@@ -873,10 +888,10 @@ class PlayerController extends GetxController
     if (messenger == null) return;
 
     final videoId = songId?.replaceFirst(RegExp(r'^MPED'), '');
-    final youtubeUrl = videoId != null &&
-            RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(videoId)
-        ? Uri.https('www.youtube.com', '/watch', {'v': videoId})
-        : null;
+    final youtubeUrl =
+        videoId != null && RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(videoId)
+            ? Uri.https('www.youtube.com', '/watch', {'v': videoId})
+            : null;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
@@ -913,12 +928,14 @@ class PlayerController extends GetxController
   final videoError = RxnString();
   mk.Player? _videoPlayer;
   VideoController? videoController;
-  MusicVideoCounterpart? _activeCounterpart;
-  String? _videoLoadedSongId;
+  String? _videoSongId;
+  int _videoRequest = 0;
+  StreamSubscription<String>? _videoErrorSub;
+  Timer? _videoSync;
 
   Future<void> toggleVideoMode() async {
-    if (isVideoMode.isTrue) {
-      await _exitVideoMode(resumeAudio: true);
+    if (isVideoMode.value) {
+      closeVideo();
       return;
     }
     final song = currentSong.value;
@@ -927,101 +944,158 @@ class PlayerController extends GetxController
     await _loadVideoForSong(song);
   }
 
-  StreamSubscription<String>? _videoErrorSub;
+  void _releaseVideo() {
+    _videoRequest++;
+    _videoSync?.cancel();
+    _videoErrorSub?.cancel();
+    _videoPlayer?.dispose();
+    _videoPlayer = null;
+    videoController = null;
+    _videoSongId = null;
+  }
+
+  void closeVideo() {
+    _releaseVideo();
+    isVideoMode.value = false;
+    isVideoLoading.value = false;
+    videoError.value = null;
+  }
+
+  Future<void> retryVideo() async {
+    final song = currentSong.value;
+    if (song != null && isVideoMode.value) await _loadVideoForSong(song);
+  }
 
   Future<void> _loadVideoForSong(MediaItem song) async {
+    _releaseVideo();
+    final request = _videoRequest;
+    _videoSongId = song.id;
     isVideoLoading.value = true;
     videoError.value = null;
+
+    void fail() {
+      if (request != _videoRequest) return;
+      _releaseVideo();
+      videoError.value = 'Video unavailable';
+      isVideoLoading.value = false;
+    }
+
     try {
-      mk.MediaKit.ensureInitialized();
-      if (_videoPlayer == null) {
-        _videoPlayer = mk.Player();
-        videoController = VideoController(_videoPlayer!);
-        _videoErrorSub = _videoPlayer!.stream.error.listen((err) {
-          if (err.isNotEmpty) {
-            videoError.value = 'Video playback error';
-            isVideoLoading.value = false;
-          }
-        });
-      }
-
-      final audioPosMs = progressBarStatus.value.current.inMilliseconds;
-      if (buttonState.value == PlayButtonState.playing) {
-        pause();
-      }
-
       final counterpart = await MusicVideoService.resolveCounterpart(
         song.id,
         title: song.title,
         artist: song.artist,
-      );
-      if (currentSong.value?.id != song.id || !isVideoMode.value) return;
-
-      final targetId = counterpart?.targetVideoId ?? song.id;
+      ).timeout(const Duration(seconds: 12), onTimeout: () => null);
+      if (request != _videoRequest) return;
+      final visitor = Hive.box('AppPrefs').get('visitorId');
       final stream = await StreamProvider.fetchVideoUrl(
-        targetId,
-        visitorData: Hive.box('AppPrefs').get('visitorId')?.toString(),
-      );
-      if (currentSong.value?.id != song.id || !isVideoMode.value) return;
+        counterpart?.targetVideoId ?? song.id,
+        visitorData: visitor is Map ? visitor['id']?.toString() : null,
+      ).timeout(const Duration(seconds: 20));
+      if (request != _videoRequest) return;
+      if (stream == null || stream.url.isEmpty) return fail();
 
-      if (stream == null || stream.url.isEmpty) {
-        videoError.value = 'Music video unavailable';
-        isVideoLoading.value = false;
-        return;
+      // The audio session owns transport, queue, lyrics and lock-screen controls.
+      // Only the picture follows the counterpart's timeline.
+      Duration targetPosition() {
+        final ms = progressBarStatus.value.current.inMilliseconds;
+        return Duration(
+            milliseconds: counterpart?.positionMap?.mapPosition(ms) ?? ms);
       }
 
-      _activeCounterpart = counterpart;
-      _videoLoadedSongId = song.id;
-      final mappedMs =
-          counterpart?.positionMap?.mapPosition(audioPosMs) ?? audioPosMs;
-      await _videoPlayer!.open(
-        mk.Media(
-          stream.url,
-          httpHeaders: stream.headers,
-          start: mappedMs > 0 ? Duration(milliseconds: mappedMs) : null,
-        ),
-        play: stream.audioUrl == null,
-      );
-      if (stream.audioUrl != null) {
-        await _videoPlayer!.setAudioTrack(mk.AudioTrack.uri(stream.audioUrl!));
-        await _videoPlayer!.play();
-      }
-    } catch (e) {
-      videoError.value = 'Failed to load video';
-    } finally {
-      if (currentSong.value?.id == song.id) {
-        isVideoLoading.value = false;
-      }
-    }
-  }
+      mk.MediaKit.ensureInitialized();
+      final player =
+          mk.Player(configuration: const mk.PlayerConfiguration(muted: true));
+      _videoPlayer = player;
+      final controller = VideoController(player);
+      videoController = controller;
+      _videoErrorSub = player.stream.error.listen((error) {
+        if (error.isNotEmpty && request == _videoRequest) {
+          printERROR('Video playback error: $error');
+          fail();
+        }
+      });
+      await player
+          .open(
+            mk.Media(stream.url, httpHeaders: stream.headers),
+            play: false,
+          )
+          .timeout(const Duration(seconds: 10));
+      if (request != _videoRequest) return;
+      await controller.waitUntilFirstFrameRendered
+          .timeout(const Duration(seconds: 15));
+      if (request != _videoRequest) return;
 
-  Future<void> _exitVideoMode({bool resumeAudio = true}) async {
-    isVideoMode.value = false;
-    isVideoLoading.value = false;
-    videoError.value = null;
-    int? mappedAudioMs;
-    final player = _videoPlayer;
-    if (player != null) {
-      final videoMs = player.state.position.inMilliseconds;
-      mappedAudioMs =
-          _activeCounterpart?.positionMap?.reversed().mapPosition(videoMs) ??
-              videoMs;
-      await player.pause();
-    }
-    _activeCounterpart = null;
-    _videoLoadedSongId = null;
-    if (resumeAudio && currentSong.value != null) {
-      if (mappedAudioMs != null && mappedAudioMs > 0) {
-        seek(Duration(milliseconds: mappedAudioMs));
-      }
-      play();
+      // Some Android decoders show a blank frame when opening at a late offset.
+      // Seek only after the texture exists and let it settle before correcting drift.
+      bool shouldPlay() =>
+          buttonState.value == PlayButtonState.playing &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      var previousTarget = targetPosition();
+      if (previousTarget > Duration.zero) await player.seek(previousTarget);
+      if (request != _videoRequest) return;
+      if (shouldPlay()) await player.play();
+      if (request != _videoRequest) return;
+      isVideoLoading.value = false;
+      var previousFrame = player.state.position;
+      final sinceSeek = Stopwatch()..start();
+      bool syncing = false;
+      _videoSync = Timer.periodic(const Duration(milliseconds: 300), (_) async {
+        if (syncing || request != _videoRequest) return;
+        syncing = true;
+        try {
+          final playing = shouldPlay();
+          final target = targetPosition();
+          final frame = player.state.position;
+          final drift = (target - frame).inMilliseconds;
+          final jumped = (target - previousTarget).abs().inMilliseconds > 1200;
+          final advancing = frame > previousFrame && !player.state.buffering;
+          previousTarget = target;
+          previousFrame = frame;
+          if (jumped ||
+              (advancing &&
+                  drift.abs() > 4000 &&
+                  sinceSeek.elapsedMilliseconds > 12000)) {
+            await player.seek(target);
+            sinceSeek.reset();
+          } else if (advancing && playing) {
+            // Small corrections must not restart decoding on every audio tick.
+            final rate = drift.abs() < 300
+                ? 1.0
+                : (1.0 + drift / 6000).clamp(0.85, 1.20);
+            if ((player.state.rate - rate).abs() > .02 ||
+                rate == 1 && player.state.rate != 1) {
+              await player.setRate(rate);
+            }
+          }
+          if (request != _videoRequest) return;
+          if (playing != player.state.playing) {
+            if (playing) {
+              await player.play();
+            } else {
+              await player.pause();
+            }
+          }
+        } catch (_) {
+          fail();
+        } finally {
+          syncing = false;
+        }
+      });
+    } catch (_) {
+      fail();
     }
   }
 
   @override
+  void onClose() {
+    _releaseVideo();
+    super.onClose();
+  }
+
+  @override
   void dispose() {
-    _videoErrorSub?.cancel();
-    _videoPlayer?.dispose();
+    _releaseVideo();
     _audioHandler.customAction('dispose');
     keyboardSubscription.cancel();
     scrollController.dispose();

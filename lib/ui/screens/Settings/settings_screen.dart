@@ -66,9 +66,7 @@ class SettingsScreen extends StatelessWidget {
 
         final currentMode = isMovies
             ? 'movies'
-            : (prefs.get('appMode')?.toString() == 'books'
-                ? 'books'
-                : 'music');
+            : (prefs.get('appMode')?.toString() == 'books' ? 'books' : 'music');
 
         void selectMode(String mode) {
           if (currentMode == mode) {
@@ -78,6 +76,7 @@ class SettingsScreen extends StatelessWidget {
           prefs.put('appMode', mode);
           Get.offAllNamed('/');
         }
+
         final backupTitle = "${'backup'.tr} & ${'restore'.tr}";
         return [
           const SizedBox(height: 12),
@@ -97,7 +96,8 @@ class SettingsScreen extends StatelessWidget {
                     child: _SettingsShortcut(
                       label: 'Music',
                       image: 'assets/onboarding/music.jpg',
-                      selected: currentMode != 'movies' && currentMode != 'books',
+                      selected:
+                          currentMode != 'movies' && currentMode != 'books',
                       onPressed: () => selectMode('music'),
                     ),
                   ),
@@ -200,7 +200,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Version ${controller.currentVersion}',
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ];
       },
@@ -517,8 +517,8 @@ class SettingsScreen extends StatelessWidget {
               Slider(
                 value: boost,
                 min: 0,
-                max: 12,
-                divisions: 12,
+                max: 20,
+                divisions: 20,
                 label: boost <= 0 ? "Off" : "+${boost.toStringAsFixed(0)} dB",
                 onChanged: (v) => settingsController.setLoudnessBoostDb(v),
               ),
@@ -643,56 +643,33 @@ class _SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeData(
-      colorScheme: const ColorScheme.dark(
-        primary: Colors.white,
-        onPrimary: Color(0xFF101315),
-        surface: Color(0xFF1A1D1F),
+    final theme = Theme.of(context);
+    return Scaffold(
+      backgroundColor: theme.cardColor,
+      appBar: AppBar(
+        backgroundColor: theme.cardColor,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: theme.appBarTheme.systemOverlayStyle,
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const Icon(Icons.chevron_left_rounded, size: 26),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        centerTitle: true,
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        ),
       ),
-      scaffoldBackgroundColor: Colors.transparent,
-    );
-    return Theme(
-      data: theme,
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF252527), Color(0xFF101416), Colors.black],
-              stops: [0, 0.3, 0.78],
-            ),
-          ),
-          child: Scaffold(
-            appBar: AppBar(
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              systemOverlayStyle: SystemUiOverlayStyle.light,
-              leading: IconButton(
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                icon: const Icon(Icons.chevron_left_rounded, size: 26),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-              centerTitle: true,
-              title: Text(
-                title,
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-              ),
-            ),
-            body: SafeArea(
-              top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 580),
-                  child: Builder(
-                    builder: (context) => ListView(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-                      children: buildItems(context),
-                    ),
-                  ),
-                ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 580),
+            child: Builder(
+              builder: (context) => ListView(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+                children: buildItems(context),
               ),
             ),
           ),
@@ -726,7 +703,7 @@ class _SettingsShortcut extends StatelessWidget {
         onPressed: onPressed,
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          foregroundColor: Colors.white,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
           textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -739,8 +716,9 @@ class _SettingsShortcut extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color:
-                      selected ? const Color(0xFFE9D6BA) : Colors.transparent,
+                  color: selected
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.transparent,
                   width: 1.5,
                 ),
               ),
@@ -749,9 +727,7 @@ class _SettingsShortcut extends StatelessWidget {
                 backgroundColor: const Color(0xFF33434A),
                 foregroundImage: asset == null ? null : AssetImage(asset),
                 foregroundColor: Colors.white,
-                child: asset == null
-                    ? Icon(icon, size: 30)
-                    : null,
+                child: asset == null ? Icon(icon, size: 30) : null,
               ),
             ),
             const SizedBox(height: 10),
@@ -771,14 +747,14 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0x701F2224),
-      borderRadius: BorderRadius.circular(5),
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: ListTile.divideTiles(
           tiles: children,
-          color: const Color(0x57FFFFFF),
+          color: Theme.of(context).dividerColor,
         ).toList(),
       ),
     );

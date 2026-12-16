@@ -60,7 +60,6 @@ class _ContentListItemState extends State<ContentListItem> {
   @override
   Widget build(BuildContext context) {
     final metrics = _metrics;
-    final isCircle = widget.style == ContentItemStyle.circle;
     
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -162,7 +161,7 @@ class _ContentListItemState extends State<ContentListItem> {
     } else if (radius != null) {
       imgRadius = BorderRadius.circular(radius);
     } else {
-      imgRadius = BorderRadius.zero;
+      imgRadius = BorderRadius.circular(width < 80 ? 7 : 12);
     }
 
     return ImageWidget(

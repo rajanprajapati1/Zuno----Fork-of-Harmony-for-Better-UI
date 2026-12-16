@@ -96,33 +96,33 @@ class SearchScreen extends StatelessWidget {
                       decoration: InputDecoration(
                           isDense: true,
                           filled: true,
-                          fillColor: Colors.white.withOpacity(0.09),
+                          fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
                           contentPadding:
                               const EdgeInsets.symmetric(vertical: 14),
                           border: const OutlineInputBorder(
                               borderSide: BorderSide.none,
                               borderRadius:
-                                  BorderRadius.all(Radius.circular(2))),
+                                  BorderRadius.all(Radius.circular(13))),
                           enabledBorder: const OutlineInputBorder(
                               borderSide: BorderSide.none,
                               borderRadius:
-                                  BorderRadius.all(Radius.circular(2))),
+                                  BorderRadius.all(Radius.circular(13))),
                           focusedBorder: OutlineInputBorder(
                               borderSide: BorderSide(
-                                  color: Colors.white.withOpacity(0.35)),
+                                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.22)),
                               borderRadius:
-                                  const BorderRadius.all(Radius.circular(2))),
+                                  const BorderRadius.all(Radius.circular(13))),
                           hintText: "searchDes".tr,
                           hintStyle: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
-                              color: Colors.white.withOpacity(0.45)),
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.58)),
                           prefixIcon: Icon(Icons.search_rounded,
-                              color: Colors.white.withOpacity(0.7)),
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65)),
                           suffixIcon: IconButton(
                             onPressed: searchScreenController.reset,
                             icon: Icon(Icons.close_rounded,
-                                color: Colors.white.withOpacity(0.6)),
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
                             splashRadius: 16,
                             iconSize: 20,
                           )),
@@ -229,7 +229,7 @@ class _BrowseGrid extends StatelessWidget {
               PressScale(child: Material(
                 color: color,
                 clipBehavior: Clip.hardEdge,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(13),
                 child: InkWell(
                   onTap: () => Get.toNamed(
                       ScreenNavigationSetup.searchResultScreen,

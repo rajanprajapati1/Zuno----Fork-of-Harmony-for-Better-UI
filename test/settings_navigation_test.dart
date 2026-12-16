@@ -20,7 +20,7 @@ class _TestPaths extends PathProviderPlatform {
 
 class _TestThemeController extends GetxController implements ThemeController {
   @override
-  final themedata = Rxn<ThemeData>(ThemeData.dark());
+  final themedata = Rxn<ThemeData>(ThemeData.light());
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -95,7 +95,7 @@ void main() {
       expect(find.text('Movies & TV'), findsOneWidget);
       expect(
         Theme.of(tester.element(find.text('App Settings'))).brightness,
-        Brightness.dark,
+        Brightness.light,
       );
 
       final back = find.byTooltip('Back');

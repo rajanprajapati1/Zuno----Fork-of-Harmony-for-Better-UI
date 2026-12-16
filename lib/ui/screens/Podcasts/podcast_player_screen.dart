@@ -210,7 +210,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
     const presets = [0.8, 1.0, 1.2, 1.5, 2.0];
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF16161B),
+      backgroundColor: kGrouped,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -224,7 +224,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
               style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: kInk,
               ),
             ),
             const SizedBox(height: 16),
@@ -242,13 +242,13 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                     radius: 24,
                     backgroundColor: active
                         ? kAccent
-                        : Colors.white.withValues(alpha: 0.08),
+                        : kInk.withValues(alpha: 0.08),
                     child: Text(
                       '${s}x',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: active ? Colors.black : Colors.white,
+                        color: active ? Colors.white : kInk,
                       ),
                     ),
                   ),
@@ -265,7 +265,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF16161B),
+      backgroundColor: kGrouped,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -282,7 +282,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Colors.white,
+                color: kInk,
               ),
             ),
             const SizedBox(height: 12),
@@ -293,7 +293,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
               style: TextStyle(
                 fontSize: 14.5,
                 height: 1.6,
-                color: Colors.white.withValues(alpha: 0.78),
+                color: kInk.withValues(alpha: 0.78),
               ),
             ),
           ],
@@ -312,7 +312,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
     final remaining = _duration - _position;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D10),
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -348,7 +348,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                     ? AspectRatio(
                         aspectRatio: 16 / 9,
                         child: Container(
-                          color: Colors.black,
+                          color: Colors.white,
                           child: Video(controller: _videoController!),
                         ),
                       )
@@ -362,7 +362,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                         : Container(
                             width: 280,
                             height: 280,
-                            color: Colors.white10,
+                            color: Colors.black12,
                             child: const Icon(Icons.podcasts_rounded,
                                 size: 72, color: kAccent),
                           )),
@@ -378,7 +378,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: kInk,
                 ),
               ),
               const SizedBox(height: 6),
@@ -389,7 +389,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.white.withValues(alpha: 0.65),
+                  color: kInk.withValues(alpha: 0.65),
                 ),
               ),
               const SizedBox(height: 20),
@@ -427,7 +427,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                     max: maxMs,
                     value: posMs,
                     activeColor: kAccent,
-                    inactiveColor: Colors.white12,
+                    inactiveColor: Colors.black12,
                     onChanged: (v) =>
                         _seekTo(Duration(milliseconds: v.round())),
                   ),
@@ -439,13 +439,13 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                     children: [
                       Text(_fmt(_position),
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white60)),
+                              fontSize: 12, color: Colors.black54)),
                       Text(
                           _duration > Duration.zero
                               ? '-${_fmt(remaining)}'
                               : '--:--',
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white60)),
+                              fontSize: 12, color: Colors.black54)),
                     ],
                   ),
                 ),
@@ -457,13 +457,13 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.playlist_play_rounded,
-                          color: Colors.white70, size: 26),
+                          color: Colors.black87, size: 26),
                       onPressed: _openNotesSheet,
                     ),
                     IconButton(
                       iconSize: 32,
                       icon: const Icon(Icons.replay_10_rounded,
-                          color: Colors.white),
+                          color: kInk),
                       onPressed: () =>
                           _seekTo(_position - const Duration(seconds: 10)),
                     ),
@@ -476,7 +476,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                           _playing
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
-                          color: Colors.black,
+                          color: Colors.white,
                           size: 36,
                         ),
                       ),
@@ -484,7 +484,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                     IconButton(
                       iconSize: 32,
                       icon: const Icon(Icons.forward_30_rounded,
-                          color: Colors.white),
+                          color: kInk),
                       onPressed: () =>
                           _seekTo(_position + const Duration(seconds: 30)),
                     ),
@@ -493,7 +493,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                         _liked
                             ? Icons.favorite_rounded
                             : Icons.favorite_border_rounded,
-                        color: _liked ? Colors.redAccent : Colors.white70,
+                        color: _liked ? Colors.redAccent : Colors.black87,
                         size: 24,
                       ),
                       onPressed: () => setState(() => _liked = !_liked),
@@ -511,21 +511,21 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                       child: Text(
                         '${_speed}x',
                         style: const TextStyle(
-                          color: Colors.white70,
+                          color: Colors.black87,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.notes_rounded,
-                          color: Colors.white70, size: 22),
+                          color: Colors.black87, size: 22),
                       onPressed: _openNotesSheet,
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: kInk.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(100),
                       ),
                       child: Text(
@@ -533,7 +533,7 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Colors.white70,
+                          color: Colors.black87,
                         ),
                       ),
                     ),

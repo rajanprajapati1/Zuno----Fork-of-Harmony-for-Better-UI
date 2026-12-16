@@ -49,7 +49,7 @@ class SearchResultScreenBN extends StatelessWidget {
                   ),
                   Expanded(
                     child: Material(
-                      color: Colors.white.withOpacity(0.09),
+                      color: fg.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(2),
                       child: InkWell(
                         onTap: back,

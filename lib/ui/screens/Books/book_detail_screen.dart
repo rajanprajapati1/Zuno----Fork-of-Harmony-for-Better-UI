@@ -72,14 +72,14 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E0B0B),
+      backgroundColor: Colors.white,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
           SliverAppBar(
             expandedHeight: 330,
             pinned: true,
-            backgroundColor: const Color(0xFF0E0B0B),
+            backgroundColor: Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: Stack(
                 fit: StackFit.expand,
@@ -92,7 +92,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
                     child: Container(
-                      color: const Color(0xFF0E0B0B).withValues(alpha: 0.72),
+                      color: Colors.white.withValues(alpha: 0.72),
                     ),
                   ),
                   Center(
@@ -112,7 +112,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                               : Container(
                                   height: 215,
                                   width: 146,
-                                  color: Colors.white10,
+                                  color: Colors.black12,
                                   child: const Icon(
                                     Icons.menu_book_rounded,
                                     size: 52,
@@ -137,8 +137,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     _book.title,
                     style: const TextStyle(
                       fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      color: kInk,
                     ),
                   ).appear(),
                   const SizedBox(height: 6),
@@ -146,7 +146,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     _book.authorText,
                     style: TextStyle(
                       fontSize: 15,
-                      color: Colors.white.withValues(alpha: 0.72),
+                      color: kInk.withValues(alpha: 0.72),
                     ),
                   ).appear(index: 1),
                   const SizedBox(height: 10),
@@ -197,7 +197,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       IconButton.filledTonal(
                         onPressed: _book.isDownloaded ? null : _download,
                         style: IconButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.1),
+                          backgroundColor: kInk.withValues(alpha: 0.1),
                           padding: const EdgeInsets.all(14),
                         ),
                         icon: _downloading
@@ -216,7 +216,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                       : Icons.download_rounded,
                                   color: _book.isDownloaded
                                       ? Colors.greenAccent
-                                      : Colors.white,
+                                      : kInk,
                                 ),
                         ),
                       const SizedBox(width: 8),
@@ -232,14 +232,14 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           },
                           style: IconButton.styleFrom(
                             backgroundColor:
-                                Colors.white.withValues(alpha: 0.1),
+                                kInk.withValues(alpha: 0.1),
                             padding: const EdgeInsets.all(14),
                           ),
                           icon: Icon(
                             saved
                                 ? Icons.bookmark_rounded
                                 : Icons.bookmark_border_rounded,
-                            color: saved ? kAccent : Colors.white,
+                            color: saved ? kAccent : kInk,
                           ),
                         );
                       }),
@@ -253,7 +253,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: kInk,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -262,7 +262,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       style: TextStyle(
                         fontSize: 14.5,
                         height: 1.55,
-                        color: Colors.white.withValues(alpha: 0.78),
+                        color: kInk.withValues(alpha: 0.78),
                       ),
                     ),
                   ],
@@ -279,7 +279,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: kInk,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -321,7 +321,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                       : Icons.star_outline_rounded,
                                   color: current.rating >= star
                                       ? const Color(0xFFF3C307)
-                                      : Colors.white38,
+                                      : Colors.black38,
                                   size: 24,
                                 ),
                                 onPressed: () => _service.updateBookMeta(
@@ -352,7 +352,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: kInk,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -362,7 +362,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.06),
+                                color: kInk.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(12),
                                 border: const Border(
                                   left: BorderSide(color: kAccent, width: 3),
@@ -372,7 +372,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                 '“$q”',
                                 style: const TextStyle(
                                   fontStyle: FontStyle.italic,
-                                  color: Colors.white70,
+                                  color: Colors.black87,
                                 ),
                               ),
                             ),
@@ -384,7 +384,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: kInk,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -394,12 +394,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                               margin: const EdgeInsets.only(bottom: 8),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.06),
+                                color: kInk.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
                                 n,
-                                style: const TextStyle(color: Colors.white70),
+                                style: const TextStyle(color: Colors.black87),
                               ),
                             ),
                         ],
@@ -414,7 +414,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: kInk,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -440,7 +440,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A20),
+        backgroundColor: kGrouped,
         title: Text(isQuote ? 'Save Quote' : 'Add Note'),
         content: TextField(
           controller: ctrl,
@@ -486,12 +486,12 @@ class _MetaChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: accent
             ? kAccent.withValues(alpha: 0.18)
-            : Colors.white.withValues(alpha: 0.08),
+            : kInk.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(100),
         border: Border.all(
           color: accent
               ? kAccent.withValues(alpha: 0.6)
-              : Colors.white.withValues(alpha: 0.12),
+              : kInk.withValues(alpha: 0.12),
         ),
       ),
       child: Text(
@@ -499,7 +499,7 @@ class _MetaChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: accent ? kAccent : Colors.white70,
+          color: accent ? kAccent : Colors.black87,
         ),
       ),
     );

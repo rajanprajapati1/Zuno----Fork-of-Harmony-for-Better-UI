@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -179,7 +180,7 @@ class MovieDiscoverScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: Text(
             selectedGenre?.name ?? 'Movies',
-            style: movieSectionTitle(size: 22, color: Colors.white),
+            style: movieSectionTitle(size: 22, color: kInk),
           ),
         ),
         if (controller.isLoadingGenre.isTrue)
@@ -196,7 +197,7 @@ class MovieDiscoverScreen extends StatelessWidget {
               child: Text(
                 'No movies found for this genre',
                 style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white.withValues(alpha: 0.55),
+                  color: kInk.withValues(alpha: 0.55),
                   fontSize: 14,
                 ),
               ),
@@ -257,7 +258,7 @@ class MovieDiscoverScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(movieTileRadius),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.08),
+                            color: kInk.withValues(alpha: 0.08),
                           ),
                         ),
                         child: ClipRRect(
@@ -274,7 +275,7 @@ class MovieDiscoverScreen extends StatelessWidget {
                               : Container(
                                   color: movieSurface,
                                   child: const Icon(Icons.play_circle_outline,
-                                      color: Colors.white24, size: 40),
+                                      color: Colors.black26, size: 40),
                                 ),
                         ),
                       ),
@@ -364,7 +365,7 @@ class MovieDiscoverScreen extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
+                    color: kInk,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),

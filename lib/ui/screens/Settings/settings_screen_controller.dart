@@ -28,10 +28,10 @@ class SettingsScreenController extends GetxController {
   late final Future<void> _downloadSettingsReady;
   final cacheSongs = false.obs;
   final setBox = Hive.box('AppPrefs');
-  final themeModetype = ThemeType.dynamic.obs;
+  final themeModetype = ThemeType.light.obs;
   final skipSilenceEnabled = false.obs;
   final loudnessNormalizationEnabled = false.obs;
-  final loudnessBoostDb = 0.0.obs;
+  final loudnessBoostDb = 6.0.obs;
   final noOfHomeScreenContent = 10.obs;
   final streamingQuality = AudioQuality.High.obs;
   final playerUi = 0.obs;
@@ -116,7 +116,7 @@ class SettingsScreenController extends GetxController {
     isTransitionAnimationDisabled.value =
         setBox.get("isTransitionAnimationDisabled") ?? false;
     cacheSongs.value = setBox.get('cacheSongs') ?? false;
-    themeModetype.value = ThemeType.values[setBox.get('themeModeType') ?? 0];
+    themeModetype.value = ThemeType.values[setBox.get('themeModeType') ?? ThemeType.light.index];
     skipSilenceEnabled.value =
         isDesktop ? false : setBox.get("skipSilenceEnabled");
     loudnessNormalizationEnabled.value = isDesktop
@@ -124,8 +124,8 @@ class SettingsScreenController extends GetxController {
         : (setBox.get("loudnessNormalizationEnabled") ?? false);
     loudnessBoostDb.value = isDesktop
         ? 0.0
-        : ((setBox.get("loudnessBoostDb") as num?)?.toDouble() ?? 0.0)
-            .clamp(0.0, 12.0);
+        : ((setBox.get("loudnessBoostDb") as num?)?.toDouble() ?? 6.0)
+            .clamp(0.0, 20.0);
     autoOpenPlayer.value = (setBox.get("autoOpenPlayer") ?? true);
     restorePlaybackSession.value =
         setBox.get("restrorePlaybackSession") ?? false;
@@ -377,7 +377,7 @@ class SettingsScreenController extends GetxController {
   }
 
   Future<void> setLoudnessBoostDb(double db) async {
-    final clamped = db.clamp(0.0, 12.0);
+    final clamped = db.clamp(0.0, 20.0);
     loudnessBoostDb.value = clamped;
     setBox.put("loudnessBoostDb", clamped);
     if (Get.isRegistered<AudioHandler>()) {

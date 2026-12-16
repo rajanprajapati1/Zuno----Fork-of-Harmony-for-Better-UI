@@ -148,9 +148,16 @@ initHive() async {
 
 void _setAppInitPrefs() {
   final appPrefs = Hive.box('AppPrefs');
+  if (appPrefs.isNotEmpty && !appPrefs.containsKey('lightThemeIntroduced')) {
+    if (appPrefs.get('themeModeType') == ThemeType.dynamic.index) {
+      appPrefs.put('themeModeType', ThemeType.light.index);
+    }
+    appPrefs.put('lightThemeIntroduced', true);
+  }
   if (appPrefs.isEmpty) {
     appPrefs.putAll({
-      'themeModeType': 0,
+      'themeModeType': ThemeType.light.index,
+      'lightThemeIntroduced': true,
       "cacheSongs": false,
       "skipSilenceEnabled": false,
       'streamingQuality': 1,

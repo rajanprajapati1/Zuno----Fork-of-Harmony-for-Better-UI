@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -67,7 +68,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ? const Center(
                   child: Text(
                     'Failed to load movie',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: kInk),
                   ),
                 )
               : _buildContent(context),
@@ -123,7 +124,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                             Text(
                               movie.ratingText,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: kInk,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -157,13 +158,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         decoration: BoxDecoration(
                           color: movieSurface,
                           border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.12)),
+                              color: kInk.withValues(alpha: 0.12)),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           g.name,
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 12),
+                              color: kInk, fontSize: 12),
                         ),
                       );
                     }).toList(),
@@ -224,7 +225,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                                               : null,
                                       child: actor.profileUrl.isEmpty
                                           ? const Icon(Icons.person,
-                                              color: Colors.white54, size: 30)
+                                              color: Colors.black54, size: 30)
                                           : null,
                                     ),
                                     const SizedBox(height: 6),

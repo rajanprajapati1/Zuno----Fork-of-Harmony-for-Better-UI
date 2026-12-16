@@ -14,10 +14,10 @@ class CustSwitch extends StatelessWidget {
             Colors.white;
     return Switch(
         activeColor: Colors.white,
-        activeTrackColor: isLightMode ? Colors.grey : null,
-        inactiveTrackColor: isLightMode ? Colors.grey : null,
+        activeTrackColor: isLightMode ? Theme.of(context).colorScheme.primary : null,
+        inactiveTrackColor: isLightMode ? Colors.black12 : null,
         inactiveThumbColor:
-            isLightMode ? Colors.grey[300] : Colors.white.withOpacity(0.5),
+            isLightMode ? Colors.white : Colors.white.withOpacity(0.5),
         value: value,
         onChanged: onChanged);
   }

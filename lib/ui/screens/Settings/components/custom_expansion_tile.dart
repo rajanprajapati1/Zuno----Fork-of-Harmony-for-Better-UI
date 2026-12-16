@@ -18,7 +18,7 @@ class CustomExpansionTile extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: Colors.white.withOpacity(0.07)),
+          bottom: BorderSide(color: Theme.of(context).dividerColor),
         ),
       ),
       child: Theme(
@@ -34,7 +34,7 @@ class CustomExpansionTile extends StatelessWidget {
           iconColor: textColor,
           collapsedTextColor: textColor,
           collapsedIconColor: textColor.withOpacity(0.5),
-          backgroundColor: Colors.white.withOpacity(0.03),
+          backgroundColor: Theme.of(context).colorScheme.surface,
           title: Text(title,
               style: const TextStyle(
                   fontSize: 16,

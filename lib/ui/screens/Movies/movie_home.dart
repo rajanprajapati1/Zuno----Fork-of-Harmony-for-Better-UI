@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -130,9 +131,9 @@ class _MovieHomeState extends State<MovieHome> {
 
     return Theme(
       data: ThemeData(
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         scaffoldBackgroundColor: movieBackground,
-        colorScheme: const ColorScheme.dark(
+        colorScheme: const ColorScheme.light(
           primary: movieAccent,
           onPrimary: movieInk,
           secondary: movieAccentDeep,
@@ -199,8 +200,8 @@ class _MovieHomeState extends State<MovieHome> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.black.withValues(alpha: 0.78),
-              Colors.black.withValues(alpha: 0.35),
+              Colors.white.withValues(alpha: 0.98),
+              Colors.white.withValues(alpha: 0.84),
               Colors.transparent,
             ],
             stops: const [0.0, 0.65, 1.0],
@@ -218,16 +219,16 @@ class _MovieHomeState extends State<MovieHome> {
                       TextSpan(
                         text: 'ZUNO',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: kInk,
                           fontSize: 20,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.6,
                         ),
                       ),
                       TextSpan(
                         text: ' max',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: Colors.black87,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -240,7 +241,7 @@ class _MovieHomeState extends State<MovieHome> {
                   tooltip: 'Switch to Music',
                   onPressed: _switchToMusic,
                   icon: const Icon(Icons.music_note_rounded,
-                      color: Colors.white, size: 22),
+                      color: kInk, size: 22),
                 ),
                 IconButton(
                   tooltip: 'Settings',
@@ -251,13 +252,13 @@ class _MovieHomeState extends State<MovieHome> {
                     height: 28,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.16),
+                      color: kInk.withValues(alpha: 0.16),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
+                        color: kInk.withValues(alpha: 0.35),
                       ),
                     ),
                     child: const Icon(Icons.person_rounded,
-                        color: Colors.white, size: 17),
+                        color: kInk, size: 17),
                   ),
                 ),
               ],
@@ -280,8 +281,8 @@ class _MovieHomeState extends State<MovieHome> {
                               label,
                               style: TextStyle(
                                 color: _selected == page
-                                    ? Colors.white
-                                    : Colors.white.withValues(alpha: 0.70),
+                                    ? kInk
+                                    : kInk.withValues(alpha: 0.70),
                                 fontSize: 15,
                                 fontWeight: _selected == page
                                     ? FontWeight.w700
@@ -294,7 +295,7 @@ class _MovieHomeState extends State<MovieHome> {
                               height: 2.5,
                               width: _selected == page ? 34 : 0,
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: kInk,
                                 borderRadius: BorderRadius.circular(2),
                               ),
                             ),
@@ -324,12 +325,12 @@ class _MovieHomeState extends State<MovieHome> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.white.withValues(alpha: 0.10),
-                Colors.white.withValues(alpha: 0.16),
+                Colors.white.withValues(alpha: 0.90),
+                Colors.white.withValues(alpha: 0.90),
               ],
             ),
             border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+              top: BorderSide(color: kInk.withValues(alpha: 0.12)),
             ),
           ),
           child: Row(
@@ -388,8 +389,8 @@ class _GlassNavItem extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: selected
                     ? RadialGradient(colors: [
-                        Colors.white.withValues(alpha: 0.22),
-                        Colors.white.withValues(alpha: 0.0),
+                        kInk.withValues(alpha: 0.22),
+                        kInk.withValues(alpha: 0.0),
                       ])
                     : null,
               ),
@@ -401,8 +402,8 @@ class _GlassNavItem extends StatelessWidget {
                     selected ? item.activeIcon : item.icon,
                     size: 25,
                     color: selected
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.45),
+                        ? kInk
+                        : kInk.withValues(alpha: 0.45),
                   ),
                 ),
               ),
@@ -436,7 +437,7 @@ class _WatchlistView extends StatelessWidget {
                   children: [
                     Text(
                       'My List',
-                      style: movieTitle(size: 26, color: Colors.white),
+                      style: movieTitle(size: 26, color: kInk),
                     ),
                     const SizedBox(width: 10),
                     if (count > 0)
@@ -444,13 +445,13 @@ class _WatchlistView extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.10),
+                          color: kInk.withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
                           '$count',
                           style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white70,
+                            color: Colors.black87,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -474,7 +475,7 @@ class _WatchlistView extends StatelessWidget {
                             color: movieSurface,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.08),
+                              color: kInk.withValues(alpha: 0.08),
                             ),
                           ),
                           child: Icon(
@@ -487,13 +488,13 @@ class _WatchlistView extends StatelessWidget {
                         Text(
                           'Your watchlist is empty',
                           style:
-                              movieSectionTitle(size: 18, color: Colors.white),
+                              movieSectionTitle(size: 18, color: kInk),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Save movies & TV shows to watch later',
                           style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white.withValues(alpha: 0.5),
+                            color: kInk.withValues(alpha: 0.5),
                             fontSize: 13.5,
                           ),
                         ),
@@ -539,7 +540,7 @@ class _WatchlistView extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(
                                           movieTileRadius),
                                       border: Border.all(
-                                        color: Colors.white
+                                        color: kInk
                                             .withValues(alpha: 0.08),
                                       ),
                                     ),
@@ -559,7 +560,7 @@ class _WatchlistView extends StatelessWidget {
                                                   item.isTv
                                                       ? Icons.tv_rounded
                                                       : Icons.movie_rounded,
-                                                  color: Colors.white24,
+                                                  color: Colors.black26,
                                                   size: 36,
                                                 ),
                                               ),
@@ -570,7 +571,7 @@ class _WatchlistView extends StatelessWidget {
                                                 item.isTv
                                                     ? Icons.tv_rounded
                                                     : Icons.movie_rounded,
-                                                color: Colors.white24,
+                                                color: Colors.black26,
                                                 size: 36,
                                               ),
                                             ),
@@ -630,7 +631,7 @@ class _WatchlistView extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(
-                                color: Colors.white,
+                                color: kInk,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),

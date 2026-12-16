@@ -88,7 +88,7 @@ class _ModeSelectionScreenState extends State<ModeSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E0B0B),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
@@ -101,12 +101,12 @@ class _ModeSelectionScreenState extends State<ModeSelectionScreen> {
                   children: [
                     Expanded(
                       child: Text('Pick your vibe',
-                          style: headerFont(size: 40, color: Colors.white)),
+                          style: headerFont(size: 40, color: kInk)),
                     ),
                     TextButton.icon(
                       onPressed: SessionGuard.confirmLogout,
                       style: TextButton.styleFrom(
-                          foregroundColor: Colors.white70),
+                          foregroundColor: Colors.black87),
                       icon: const Icon(Icons.logout_rounded, size: 18),
                       label: const Text('Log out'),
                     ),
@@ -117,7 +117,7 @@ class _ModeSelectionScreenState extends State<ModeSelectionScreen> {
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
                 child: Text('You can switch anytime from Settings.',
                     style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
+                        color: kInk.withValues(alpha: 0.55),
                         fontSize: 14.5)),
               ).appear(index: 1),
               for (var i = 0; i < _modes.length; i++) ...[
@@ -185,7 +185,7 @@ class _ModeCard extends StatelessWidget {
                           colors: [
                             mode.accent.withValues(alpha: 0.35),
                             const Color(0xFF1A1625),
-                            const Color(0xFF0E0B0B),
+                            Colors.white,
                           ],
                         ),
                       ),

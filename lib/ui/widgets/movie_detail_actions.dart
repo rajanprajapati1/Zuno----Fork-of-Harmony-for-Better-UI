@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/ui/widgets/movie_theme.dart';
 
@@ -54,7 +55,7 @@ class MovieDetailActions extends StatelessWidget {
             child: Text(
               summary,
               style: const TextStyle(
-                  color: Colors.white, fontSize: 14, height: 1.45),
+                  color: kInk, fontSize: 14, height: 1.45),
             ),
           ),
         const SizedBox(height: 12),

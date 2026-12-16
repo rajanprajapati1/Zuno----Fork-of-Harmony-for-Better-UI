@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -91,7 +92,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
               ? const Center(
                   child: Text(
                     'Failed to load',
-                    style: TextStyle(color: Colors.white),
+                    style: TextStyle(color: kInk),
                   ),
                 )
               : _buildContent(context),
@@ -156,7 +157,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
                             Text(
                               show.ratingText,
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: kInk,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -191,13 +192,13 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
                         decoration: BoxDecoration(
                           color: movieSurface,
                           border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.12)),
+                              color: kInk.withValues(alpha: 0.12)),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           genre.name,
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 12),
+                              color: kInk, fontSize: 12),
                         ),
                       );
                     }).toList(),
@@ -236,7 +237,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
                                   dropdownColor: moviePanel,
                                   iconEnabledColor: movieAccent,
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: kInk,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -302,7 +303,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
                               leading: const Icon(Icons.smart_display_outlined,
                                   color: movieAccent),
                               title: Text(trailer.name,
-                                  style: const TextStyle(color: Colors.white)),
+                                  style: const TextStyle(color: kInk)),
                               onTap: () async {
                                 final uri = Uri.parse(trailer.youtubeUrl);
                                 if (await canLaunchUrl(uri)) {
@@ -337,7 +338,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
                                               : null,
                                       child: actor.profileUrl.isEmpty
                                           ? const Icon(Icons.person,
-                                              color: Colors.white54)
+                                              color: Colors.black54)
                                           : null,
                                     ),
                                     const SizedBox(height: 4),
@@ -436,7 +437,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: kInk,
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
                         ),

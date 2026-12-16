@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -95,7 +96,7 @@ class _MovieSearchScreenState extends State<MovieSearchScreen> {
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
               child: Text(
                 'Search',
-                style: movieTitle(size: 26, color: Colors.white),
+                style: movieTitle(size: 26, color: kInk),
               ),
             ),
             Padding(
@@ -108,7 +109,7 @@ class _MovieSearchScreenState extends State<MovieSearchScreen> {
                 autofocus: true,
                 textInputAction: TextInputAction.search,
                 cursorColor: movieAccent,
-                style: const TextStyle(color: Colors.white, fontSize: 16),
+                style: const TextStyle(color: kInk, fontSize: 16),
                 decoration: InputDecoration(
                   hintText: 'Search movies and series',
                   hintStyle: const TextStyle(color: movieMuted),

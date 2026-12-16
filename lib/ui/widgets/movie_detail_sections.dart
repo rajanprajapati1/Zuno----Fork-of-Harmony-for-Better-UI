@@ -1,3 +1,4 @@
+import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/services/movie_stream_service.dart';
 import 'package:zuno/ui/widgets/movie_theme.dart';
@@ -38,7 +39,7 @@ class _MovieDetailSectionsState extends State<MovieDetailSections> {
                 backgroundColor: movieSurface,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: section == current ? movieInk : Colors.white,
+                  color: section == current ? movieInk : kInk,
                 ),
                 side: const BorderSide(color: movieOutline),
                 onSelected: (_) => setState(() => _selection = section),
@@ -78,7 +79,7 @@ class MovieSourcePicker extends StatelessWidget {
             selectedColor: movieAccent,
             backgroundColor: movieSurface,
             labelStyle: TextStyle(
-              color: index == selectedIndex ? movieInk : Colors.white,
+              color: index == selectedIndex ? movieInk : kInk,
             ),
             side: const BorderSide(color: movieOutline),
             onSelected: (_) => onSelected(index),

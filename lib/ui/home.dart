@@ -11,8 +11,7 @@ import '../ui/navigator.dart';
 import '../ui/player/player.dart';
 import 'player/components/mini_player.dart';
 import 'player/player_controller.dart';
-import 'widgets/bottom_nav_bar.dart';
-import 'widgets/scroll_to_hide.dart';
+import 'widgets/page_system_bars.dart';
 import 'widgets/sliding_up_panel.dart';
 import 'widgets/snackbar.dart';
 import 'widgets/up_next_queue.dart';
@@ -43,7 +42,12 @@ class Home extends StatelessWidget {
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         if (playerController.playerPanelController.isPanelOpen) {
-          playerController.playerPanelController.close();
+          final queue = playerController.queuePanelController;
+          if (queue.isAttached && queue.isPanelOpen) {
+            queue.close();
+          } else {
+            playerController.playerPanelController.close();
+          }
         } else {
           if (Get.nestedKey(ScreenNavigationSetup.id)!.currentState!.canPop()) {
             Get.nestedKey(ScreenNavigationSetup.id)!.currentState!.pop();
@@ -67,14 +71,9 @@ class Home extends StatelessWidget {
           LogicalKeySet(LogicalKeyboardKey.space): playerController.playPause
         },
         child: Obx(
-          () => Scaffold(
-              bottomNavigationBar: settingsScreenController
-                      .isBottomNavBarEnabled.isTrue
-                  ? ScrollToHideWidget(
-                      isVisible: homeScreenController.isHomeSreenOnTop.isTrue &&
-                          playerController.isPanelGTHOpened.isFalse,
-                      child: const BottomNavBar())
-                  : null,
+          () {
+            final showDock = settingsScreenController.isBottomNavBarEnabled.isTrue;
+            return Scaffold(
               key: playerController.homeScaffoldkey,
               endDrawer: GetPlatform.isDesktop || isWideScreen
                   ? Container(
@@ -135,7 +134,7 @@ class Home extends StatelessWidget {
                                                           .isFalse
                                                       ? Colors.white24
                                                       : Colors.white
-                                                          .withOpacity(0.8),
+                                                          .withValues(alpha: 0.8),
                                                   borderRadius:
                                                       BorderRadius.circular(20),
                                                 ),
@@ -186,10 +185,10 @@ class Home extends StatelessWidget {
                     )
                   : null,
               drawerScrimColor: Colors.transparent,
-              body: Obx(() => SlidingUpPanel(
+              body: SlidingUpPanel(
                     onPanelSlide: playerController.panellistener,
                     controller: playerController.playerPanelController,
-                    minHeight: playerController.playerPanelMinHeight.value,
+                    minHeight: showDock ? 0 : playerController.playerPanelMinHeight.value,
                     maxHeight: size.height,
                     isDraggable: !isWideScreen,
                     onSwipeUp: () {
@@ -201,14 +200,17 @@ class Home extends StatelessWidget {
                               playerController.playerPanelPosition.value > 0.01,
                           child: const Player(),
                         )),
-                    body: const ScreenNavigation(),
-                    header: !isWideScreen
+                    body: const PageSystemBars(child: ScreenNavigation()),
+                    header: showDock
+                        ? null
+                        : !isWideScreen
                         ? InkWell(
                             onTap: playerController.playerPanelController.open,
                             child: const MiniPlayer(),
                           )
                         : const MiniPlayer(),
-                  ))),
+                  ));
+          },
         ),
       ),
     );

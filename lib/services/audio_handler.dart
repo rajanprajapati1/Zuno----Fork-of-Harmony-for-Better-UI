@@ -58,7 +58,18 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   String? currentSongUrl;
   int _loadRequest = 0;
   bool _playWhenLoaded = false;
-  bool _retriedPlayback = false;
+  static const _maxRecoveryAttempts = 3;
+  static const _recoveryProgressReset = Duration(seconds: 30);
+  static const _bufferStallTimeout = Duration(seconds: 20);
+  static const _stuckPlayingTimeout = Duration(seconds: 10);
+  int _recoveryAttempts = 0;
+  Duration _lastFailurePosition = Duration.zero;
+  Duration _recoveryPosition = Duration.zero;
+  bool _hadActivePlayback = false;
+  bool _playingFromCache = false;
+  bool _isRecovering = false;
+  Timer? _bufferStallTimer;
+  Duration _lastWatchdogPosition = Duration.zero;
   final _failedTracks = <String>{};
   static const _maxConsecutiveSkips = 3;
   bool _advancing = false;
@@ -115,7 +126,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     loudnessNormalizationEnabled =
         appPrefsBox.get("loudnessNormalizationEnabled") ?? false;
     final initialBoostDb =
-        (appPrefsBox.get("loudnessBoostDb") as num?)?.toDouble() ?? 0.0;
+        (appPrefsBox.get("loudnessBoostDb") as num?)?.toDouble() ?? 6.0;
     if (_loudnessEnhancer != null && initialBoostDb > 0) {
       unawaited(_applyLoudnessBoost(initialBoostDb));
     }
@@ -199,11 +210,48 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
             ? 700
             : 0;
     _player.processingStateStream.listen((state) {
-      if (state == ProcessingState.completed) unawaited(_triggerNext());
+      if (state == ProcessingState.completed) {
+        _cancelBufferStallWatchdog();
+        final song = mediaItem.value;
+        if (_playingFromCache &&
+            song != null &&
+            !isSongLoading &&
+            !_advancing &&
+            !_isRecovering &&
+            _playWhenLoaded &&
+            _cachedAudioEndedEarly(
+                _player.position, _player.duration, song.duration)) {
+          _purgeIncompleteCacheEntry(song.id);
+          unawaited(_recoverPlayback(
+              StateError('Incomplete cached audio'), _loadRequest));
+          return;
+        }
+        unawaited(_triggerNext());
+        return;
+      }
+      if (state == ProcessingState.idle &&
+          !isSongLoading &&
+          !_advancing &&
+          !_isRecovering &&
+          _playWhenLoaded &&
+          currentSongUrl != null) {
+        _cancelBufferStallWatchdog();
+        unawaited(_recoverPlayback(
+            StateError('Player dropped to idle mid-playback'), _loadRequest));
+        return;
+      }
+      _syncPlaybackWatchdog();
     }, onError: (Object _) {
       // The playback event listener handles native stream errors.
     });
+    _player.playingStream.listen((_) {
+      _syncPlaybackWatchdog();
+    });
     _player.positionStream.listen((value) {
+      if (value != _lastWatchdogPosition) {
+        _lastWatchdogPosition = value;
+        _syncPlaybackWatchdog();
+      }
       if (!isSongLoading &&
           currentSongUrl != null &&
           value >= const Duration(seconds: 10)) {
@@ -322,9 +370,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       return AudioSource.uri(source, tag: mediaItem);
     }
     final isVisionOs = url.contains('c=VISIONOS');
-    final headers = isVisionOs
-        ? const {'User-Agent': StreamProvider.visionOsUa}
-        : null;
+    // Passing headers to AudioSource.uri forces just_audio to spin up a local
+    // 127.0.0.1 proxy, which causes MPV stream open failures on desktop.
+    // VISIONOS CDN URLs accept standard requests without custom headers.
     final cacheSongs = !isVisionOs &&
         (Get.isRegistered<SettingsScreenController>()
             ? Get.find<SettingsScreenController>().cacheSongs.isTrue
@@ -344,7 +392,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     isPlayingUsingLockCachingSource = false;
     return AudioSource.uri(
       Uri.tryParse(url)!,
-      headers: headers,
       tag: mediaItem,
     );
   }
@@ -401,6 +448,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   @override
   Future<void> pause() {
     _playWhenLoaded = false;
+    _cancelBufferStallWatchdog();
     return _player.pause();
   }
 
@@ -413,14 +461,20 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     Duration position = Duration.zero,
   }) async {
     final request = ++_loadRequest;
+    _cancelBufferStallWatchdog();
     if (!retry) {
-      _retriedPlayback = false;
+      _recoveryAttempts = 0;
+      _lastFailurePosition = Duration.zero;
+      _recoveryPosition = position;
+      _hadActivePlayback = false;
+      _isRecovering = false;
     }
     if (!retry && !skipFailed) _failedTracks.clear();
     _playWhenLoaded = !restore;
     isSongLoading = true;
     currentSongUrl = null;
     isPlayingUsingLockCachingSource = false;
+    _playingFromCache = false;
     playbackState.add(playbackState.value.copyWith(
       processingState: AudioProcessingState.loading,
       playing: false,
@@ -475,6 +529,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
       final loadError = _sourceLoadError;
       if (loadError != null) throw loadError;
       currentSongUrl = audio.url;
+      _hadActivePlayback = true;
+      _playingFromCache = audio.url.startsWith('file://') &&
+          audio.url.contains('/cachedSongs/');
       song.extras?['url'] = audio.url;
       isSongLoading = false;
       final nativeDuration = _player.duration;
@@ -505,17 +562,119 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     }));
   }
 
+  bool _cachedAudioEndedEarly(
+    Duration position,
+    Duration? containerDuration,
+    Duration? songDuration,
+  ) {
+    final posMs = position.inMilliseconds;
+    final containerMs = containerDuration?.inMilliseconds ?? 0;
+    final songMs = songDuration?.inMilliseconds;
+    bool before(int durationMs) =>
+        posMs < durationMs - max(5000, durationMs ~/ 50);
+    return posMs >= 0 &&
+        containerMs > 0 &&
+        before(containerMs) &&
+        (songMs == null || songMs <= 0 || before(songMs));
+  }
+
+  void _purgeIncompleteCacheEntry(String songId) {
+    if (Hive.isBoxOpen('SongsCache')) {
+      Hive.box('SongsCache').delete(songId);
+    }
+    try {
+      final file = File("$_cacheDir/cachedSongs/$songId.mp3");
+      if (file.existsSync()) {
+        file.deleteSync();
+      }
+    } catch (_) {
+      // Windows or media players may still hold a handle until source teardown.
+    }
+  }
+
+  void _syncPlaybackWatchdog() {
+    if (isSongLoading ||
+        _isRecovering ||
+        !_playWhenLoaded ||
+        currentSongUrl == null) {
+      _cancelBufferStallWatchdog();
+      return;
+    }
+    final state = _player.processingState;
+    if (state == ProcessingState.buffering) {
+      _armBufferStallWatchdog(_loadRequest, _bufferStallTimeout,
+          'Buffering stalled mid-playback');
+    } else if (state == ProcessingState.ready &&
+        _player.playing &&
+        _player.speed > 0) {
+      _armBufferStallWatchdog(_loadRequest, _stuckPlayingTimeout,
+          'Playback stuck with no progress');
+    } else {
+      _cancelBufferStallWatchdog();
+    }
+  }
+
+  void _armBufferStallWatchdog(int request, Duration timeout, String reason) {
+    _bufferStallTimer?.cancel();
+    _lastWatchdogPosition = _player.position;
+    _bufferStallTimer = Timer(timeout, () {
+      if (request != _loadRequest ||
+          isSongLoading ||
+          _isRecovering ||
+          !_playWhenLoaded ||
+          currentSongUrl == null) {
+        return;
+      }
+      final state = _player.processingState;
+      final stuckBuffering = state == ProcessingState.buffering;
+      final stuckPlaying = state == ProcessingState.ready &&
+          _player.playing &&
+          _player.position == _lastWatchdogPosition;
+      if (!stuckBuffering && !stuckPlaying) return;
+      unawaited(_recoverPlayback(TimeoutException(reason), request));
+    });
+  }
+
+  void _cancelBufferStallWatchdog() {
+    _bufferStallTimer?.cancel();
+    _bufferStallTimer = null;
+  }
+
   Future<void> _recoverPlayback(Object error, int request) async {
-    if (request != _loadRequest) return;
+    if (request != _loadRequest || _isRecovering) return;
+    _cancelBufferStallWatchdog();
     printERROR(
         'Playback failed for ${mediaItem.value?.id} (${error.runtimeType})');
     final song = mediaItem.value;
-    if (!_retriedPlayback && _playWhenLoaded && song != null) {
-      _retriedPlayback = true;
-      final position =
-          currentSongUrl == null ? Duration.zero : _player.position;
-      await _loadSong(song, refresh: true, retry: true, position: position);
-      return;
+    if (_playingFromCache && song != null) {
+      _purgeIncompleteCacheEntry(song.id);
+    }
+    if (_playWhenLoaded && song != null) {
+      final currentPos =
+          currentSongUrl == null ? _recoveryPosition : _player.position;
+      if (_hadActivePlayback &&
+          _recoveryAttempts > 0 &&
+          currentPos - _lastFailurePosition >= _recoveryProgressReset) {
+        _recoveryAttempts = 0;
+      }
+      final maxAttempts = _hadActivePlayback ? _maxRecoveryAttempts : 1;
+      if (_recoveryAttempts < maxAttempts) {
+        _isRecovering = true;
+        final attempt = _recoveryAttempts++;
+        _lastFailurePosition = currentPos;
+        _recoveryPosition = currentPos;
+        try {
+          if (attempt > 0) {
+            await Future<void>.delayed(Duration(seconds: 1 << (attempt - 1)));
+            if (request != _loadRequest || !_playWhenLoaded) return;
+          }
+        } finally {
+          _isRecovering = false;
+        }
+        await _loadSong(song,
+            refresh: true, retry: true, position: _recoveryPosition);
+        return;
+      }
     }
     if (song != null) {
       final msg = error is TimeoutException || error is SocketException
@@ -693,6 +852,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
       case 'dispose':
         _loadRequest++;
+        _cancelBufferStallWatchdog();
         await _player.dispose();
         super.stop();
         break;
@@ -915,7 +1075,7 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   Future<void> _applyLoudnessBoost(double db) async {
     final enhancer = _loudnessEnhancer;
     if (enhancer == null) return;
-    final clamped = db.clamp(0.0, 12.0);
+    final clamped = db.clamp(0.0, 20.0);
     try {
       await enhancer.setEnabled(clamped > 0.0);
       await enhancer.setTargetGain(clamped);
@@ -984,7 +1144,9 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
   @override
   Future<void> stop() async {
     _loadRequest++;
+    _cancelBufferStallWatchdog();
     _playWhenLoaded = false;
+    _isRecovering = false;
     isSongLoading = false;
     await _player.pause();
     await _player.stop();
@@ -1016,11 +1178,15 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
     printINFO("Requested id : $songId");
     final songDownloadsBox = Hive.box("SongDownloads");
     final cachedSong = (await Hive.openBox("SongsCache")).get(songId);
+    final cacheFile = File("$_cacheDir/cachedSongs/$songId.mp3");
     if (!offlineReplacementUrl &&
         cachedSong != null &&
         _isYoutubeCacheEntry(cachedSong) &&
-        await File("$_cacheDir/cachedSongs/$songId.mp3").exists()) {
-      printINFO("Got Song from cachedbox ($songId)");
+        await cacheFile.exists()) {
+      if (await cacheFile.length() < 1024) {
+        _purgeIncompleteCacheEntry(songId);
+      } else {
+        printINFO("Got Song from cachedbox ($songId)");
       // if contains stream Info
       final streamInfo = Hive.box("SongsCache").get(songId)["streamInfo"];
       Audio? cacheAudioPlaceholder;
@@ -1038,12 +1204,14 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
             itag: 0);
       }
 
-      return HMStreamingData(
-          playable: true,
-          statusMSG: "OK",
-          lowQualityAudio: cacheAudioPlaceholder,
-          highQualityAudio: cacheAudioPlaceholder);
-    } else if (!offlineReplacementUrl &&
+        return HMStreamingData(
+            playable: true,
+            statusMSG: "OK",
+            lowQualityAudio: cacheAudioPlaceholder,
+            highQualityAudio: cacheAudioPlaceholder);
+      }
+    }
+    if (!offlineReplacementUrl &&
         songDownloadsBox.containsKey(songId) &&
         _isYoutubeCacheEntry(songDownloadsBox.get(songId))) {
       final song = songDownloadsBox.get(songId);
@@ -1083,8 +1251,8 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
         generateNewUrl: generateNewUrl,
         offlineReplacementUrl: true,
       );
-    } else {
-      //check if song stream url is cached and allocate url accordingly
+    }
+    //check if song stream url is cached and allocate url accordingly
       final songsUrlCacheBox = Hive.box("SongsUrlCache");
       final qualityIndex = Hive.box('AppPrefs').get('streamingQuality') ?? 1;
       HMStreamingData? streamInfo;
@@ -1117,7 +1285,6 @@ class MyAudioHandler extends BaseAudioHandler with GetxServiceMixin {
 
       streamInfo.setQualityIndex(qualityIndex as int);
       return streamInfo;
-    }
   }
 }
 
