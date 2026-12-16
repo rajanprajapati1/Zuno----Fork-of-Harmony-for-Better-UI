@@ -11,6 +11,7 @@ import 'package:zuno/ui/widgets/page_title.dart';
 import 'package:zuno/ui/widgets/piped_sync_widget.dart';
 import '../../widgets/create_playlist_dialog.dart';
 import '../../widgets/music_page.dart';
+import '../../widgets/collection_controls.dart';
 import 'library.dart';
 import 'library_controller.dart';
 
@@ -24,9 +25,6 @@ class CombinedLibrary extends StatelessWidget {
     final playlistsCon = Get.find<LibraryPlaylistsController>();
     final albumsCon = Get.find<LibraryAlbumsController>();
     final artistsCon = Get.find<LibraryArtistsController>();
-    final defaultIds =
-        LibraryPlaylistsController.initPlst.map((e) => e.playlistId).toSet();
-
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: ListView(
@@ -59,9 +57,6 @@ class CombinedLibrary extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Obx(() {
-            final userPlaylists = playlistsCon.libraryPlaylists
-                .where((p) => !defaultIds.contains(p.playlistId))
-                .length;
             return _LibraryGroup(children: [
               _LibraryRow(
                 label: "songs".tr,
@@ -72,7 +67,7 @@ class CombinedLibrary extends StatelessWidget {
               ),
               _LibraryRow(
                 label: "playlists".tr,
-                count: userPlaylists,
+                count: playlistsCon.savedPlaylists.length,
                 icon: Icons.queue_music_rounded,
                 onTap: () => _open(
                     context,
@@ -110,10 +105,8 @@ class CombinedLibrary extends StatelessWidget {
             // These collections are sorted independently and have no shared
             // date field. Give both a place in the preview.
             final albums = albumsCon.libraryAlbums.reversed.take(6).toList();
-            final playlists = playlistsCon.libraryPlaylists.reversed
-                .where((p) => !defaultIds.contains(p.playlistId))
-                .take(6)
-                .toList();
+            final playlists =
+                playlistsCon.savedPlaylists.reversed.take(6).toList();
             final preview = [
               for (var i = 0; i < 6; i++) ...[
                 if (i < albums.length) albums[i],
@@ -264,25 +257,7 @@ class _LibrarySectionPage extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(height: MediaQuery.of(context).padding.top + 8),
-          Row(
-            children: [
-              IconButton(
-                tooltip: "back".tr,
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 22),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                  child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: headerFont(
-                          size: 27,
-                          color:
-                              Theme.of(context).textTheme.titleMedium?.color))),
-            ],
-          ),
+          CollectionBar(title),
           Expanded(child: child),
         ],
       ),

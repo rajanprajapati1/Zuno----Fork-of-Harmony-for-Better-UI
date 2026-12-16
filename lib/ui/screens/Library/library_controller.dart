@@ -235,6 +235,10 @@ class LibraryPlaylistsController extends GetxController
         isCloudPlaylist: false)
   ];
   late RxList<Playlist> libraryPlaylists = RxList(initPlst);
+  static final _builtInIds = initPlst.map((p) => p.playlistId).toSet();
+  List<Playlist> get savedPlaylists => libraryPlaylists
+      .where((p) => !_builtInIds.contains(p.playlistId))
+      .toList();
   final isContentFetched = false.obs;
   final creationInProgress = false.obs;
   final textInputController = TextEditingController();

@@ -193,22 +193,17 @@ class _ModernSongRow extends StatelessWidget {
                 Stack(
                   alignment: Alignment.center,
                   children: [
-                    ImageWidget(size: 54, song: song),
-                    Container(
+                    ImageWidget(size: 50, song: song, borderRadius: BorderRadius.circular(10)),
+                    if (isCurrent) Container(
                       width: 26,
                       height: 26,
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(isCurrent ? 0.6 : 0.4),
+                        color: Colors.black.withValues(alpha: .55),
                         shape: BoxShape.circle,
                       ),
                       child: loading
                           ? const Center(child: spinner)
-                          : Icon(
-                              isCurrent
-                                  ? Icons.equalizer_rounded
-                                  : Icons.play_arrow_rounded,
-                              size: 18,
-                              color: isCurrent ? _accent : Colors.white),
+                          : const Icon(Icons.equalizer_rounded, size: 18, color: Colors.white),
                     ),
                   ],
                 ),
@@ -223,7 +218,7 @@ class _ModernSongRow extends StatelessWidget {
                         style: TextStyle(
                             color: isCurrent ? _accent : fg,
                             fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
                             letterSpacing: -0.2)),
                     const SizedBox(height: 3),
                     Text(sub,

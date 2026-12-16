@@ -1,5 +1,4 @@
 import 'package:audio_service/audio_service.dart' show MediaItem;
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:zuno/base_class/playlist_album_screen_con_base.dart';
 import 'package:zuno/models/album.dart';
@@ -15,35 +14,14 @@ import '../Library/library_controller.dart';
 ///
 ///Album title,image,songs
 class AlbumScreenController extends PlaylistAlbumScreenControllerBase
-    with AdditionalOpeartionMixin, GetTickerProviderStateMixin {
+    with AdditionalOpeartionMixin {
   final album =
       Album(title: "", browseId: "", thumbnailUrl: "", artists: []).obs;
   final isOfflineAlbum = false.obs;
 
-  // Title animation
-  late AnimationController _animationController;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _heightAnimation;
-
-  AnimationController get animationController => _animationController;
-  Animation<double> get scaleAnimation => _scaleAnimation;
-  Animation<double> get heightAnimation => _heightAnimation;
-
-
   @override
   void onInit() {
     super.onInit();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-
-    _scaleAnimation = Tween<double>(begin: 0, end: 1.0).animate(animationController);
-
-    _heightAnimation = Tween<double>(begin: 10.0, end: 90.0).animate(
-        CurvedAnimation(
-            parent: animationController, curve: Curves.easeOutBack));
-
     final rawArgs = Get.arguments;
     final Album? albumArg;
     final String albumId;
@@ -63,7 +41,6 @@ class AlbumScreenController extends PlaylistAlbumScreenControllerBase
     try {
       if (album_ != null) {
         album.value = album_;
-        animationController.forward();
       }
       // Check if the album is offline
       if (!await checkIfAddedToLibrary(albumId)) {
@@ -72,7 +49,6 @@ class AlbumScreenController extends PlaylistAlbumScreenControllerBase
             await musicServices.getPlaylistOrAlbumSongs(albumId: albumId);
         content['browseId'] = albumId;
         album.value = Album.fromJson(content);
-        animationController.forward();
         songList.value = List<MediaItem>.from(content['tracks']);
       } else {
         // If the album is offline, fetch the songs from the local database
@@ -139,7 +115,6 @@ class AlbumScreenController extends PlaylistAlbumScreenControllerBase
   @override
   void onClose() {
     tempListContainer.clear();
-    _animationController.dispose();
     super.onClose();
   }
 

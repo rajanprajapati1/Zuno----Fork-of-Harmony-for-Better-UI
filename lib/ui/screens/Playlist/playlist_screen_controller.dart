@@ -24,7 +24,7 @@ import '../Library/library_controller.dart';
 ///
 ///Playlist title,image,songs
 class PlaylistScreenController extends PlaylistAlbumScreenControllerBase
-    with AdditionalOpeartionMixin, GetSingleTickerProviderStateMixin {
+    with AdditionalOpeartionMixin {
   final MusicServices _musicServices = Get.find<MusicServices>();
   final playlist = Playlist(
     title: "",
@@ -39,29 +39,9 @@ class PlaylistScreenController extends PlaylistAlbumScreenControllerBase
 
   String generatedYtmPlaylistUrl = '';
 
-  // Title animation
-
-  late AnimationController _animationController;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _heightAnimation;
-
-  AnimationController get animationController => _animationController;
-  Animation<double> get scaleAnimation => _scaleAnimation;
-  Animation<double> get heightAnimation => _heightAnimation;
   @override
   void onInit() {
     super.onInit();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-
-    _scaleAnimation =
-        Tween<double>(begin: 0, end: 1.0).animate(animationController);
-
-    _heightAnimation =
-        Tween<double>(begin: 10.0, end: 75.0).animate(CurvedAnimation(parent: animationController, curve: Curves.easeOutBack));
-
     final args = Get.arguments as List;
     final Playlist? playlist = args[0];
     final playlistId = args[1];
@@ -80,7 +60,6 @@ class PlaylistScreenController extends PlaylistAlbumScreenControllerBase
 
     if (!isIdOnly && !playlist_.isCloudPlaylist) {
       playlist.value = playlist_;
-      _animationController.forward();
       fetchSongsfromDatabase(playlistId);
       isContentFetched.value = true;
 
@@ -92,7 +71,6 @@ class PlaylistScreenController extends PlaylistAlbumScreenControllerBase
 
     if (!isIdOnly) {
       playlist.value = playlist_;
-      _animationController.forward();
     }
 
     try {
@@ -135,7 +113,6 @@ class PlaylistScreenController extends PlaylistAlbumScreenControllerBase
     if (isIdOnly) {
       content['playlistId'] = id;
       playlist.value = Playlist.fromJson(content);
-      _animationController.forward();
     }
     songList.value = List<MediaItem>.from(content['tracks']);
     checkDownloadStatus();
@@ -290,7 +267,6 @@ class PlaylistScreenController extends PlaylistAlbumScreenControllerBase
   @override
   void onClose() {
     tempListContainer.clear();
-    _animationController.dispose();
     super.onClose();
   }
 

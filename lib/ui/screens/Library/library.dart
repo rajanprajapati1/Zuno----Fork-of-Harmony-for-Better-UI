@@ -84,7 +84,7 @@ class SongsLibraryWidget extends StatelessWidget {
                     child: Center(
                         child: Text(
                       "noOfflineSong".tr,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     )),
                   );
           })
@@ -104,6 +104,9 @@ class PlaylistNAlbumLibraryWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final libralbumCntrller = Get.find<LibraryAlbumsController>();
     final librplstCntrller = Get.find<LibraryPlaylistsController>();
+    List<Playlist> playlists() => isBottomNavActive
+        ? librplstCntrller.savedPlaylists
+        : librplstCntrller.libraryPlaylists;
     final settingscrnController = Get.find<SettingsScreenController>();
     final size = MediaQuery.of(context).size;
 
@@ -165,8 +168,7 @@ class PlaylistNAlbumLibraryWidget extends StatelessWidget {
                     screenController: librplstCntrller,
                     isAdditionalOperationRequired: false,
                     isSearchFeatureRequired: true,
-                    itemCountTitle:
-                        "${librplstCntrller.libraryPlaylists.length} ${"items".tr}",
+                    itemCountTitle: "${playlists().length} ${"items".tr}",
                     requiredSortTypes: buildSortTypeSet(),
                     onSort: (type, ascending) {
                       librplstCntrller.onSort(type, ascending);
@@ -179,67 +181,71 @@ class PlaylistNAlbumLibraryWidget extends StatelessWidget {
           ),
           Expanded(
             child: Obx(
-              () => (isAlbumContent
-                      ? libralbumCntrller.libraryAlbums.isNotEmpty
-                      : librplstCntrller.libraryPlaylists.isNotEmpty)
-                  ? isBottomNavActive
-                      // Phones: Spotify-style rows (cover + title + type)
-                      ? ListView.builder(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 200, top: 4),
-                          itemCount: isAlbumContent
-                              ? libralbumCntrller.libraryAlbums.length
-                              : librplstCntrller.libraryPlaylists.length,
-                          itemBuilder: (context, index) => ContentListItem(
-                            content: isAlbumContent
-                                ? libralbumCntrller.libraryAlbums[index]
-                                : librplstCntrller.libraryPlaylists[index],
-                            isLibraryItem: true,
-                            style: ContentItemStyle.list,
-                          ),
-                        )
-                      : LayoutBuilder(builder: (context, constraints) {
-                          //Fix for grid in mobile screen
-                          final availableWidth = constraints.maxWidth > 300 &&
-                                  constraints.maxWidth < 394
-                              ? 310.0
-                              : constraints.maxWidth;
-                          int columns = (availableWidth / itemWidth).floor();
-                          return SizedBox(
-                            width: availableWidth,
-                            child: GridView.builder(
-                                physics: const BouncingScrollPhysics(),
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  childAspectRatio: (itemWidth / itemHeight),
-                                ),
-                                controller:
-                                    ScrollController(keepScrollOffset: false),
-                                shrinkWrap: true,
-                                scrollDirection: Axis.vertical,
-                                padding:
-                                    const EdgeInsets.only(bottom: 200, top: 10),
-                                itemCount: isAlbumContent
-                                    ? libralbumCntrller.libraryAlbums.length
-                                    : librplstCntrller.libraryPlaylists.length,
-                                itemBuilder: (context, index) => Center(
-                                      child: ContentListItem(
-                                        content: isAlbumContent
-                                            ? libralbumCntrller
-                                                .libraryAlbums[index]
-                                            : librplstCntrller
-                                                .libraryPlaylists[index],
-                                        isLibraryItem: true,
-                                      ),
-                                    )),
-                          );
-                        })
-                  : Center(
-                      child: Text(
-                      "noBookmarks".tr,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    )),
+              () {
+                final List<Object> items = isAlbumContent
+                    ? libralbumCntrller.libraryAlbums.toList()
+                    : playlists();
+                return items.isNotEmpty
+                    ? isBottomNavActive
+                        ? ListView.separated(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.only(bottom: 200, top: 4),
+                            itemCount: items.length,
+                            separatorBuilder: (_, __) => const Divider(
+                                height: 1,
+                                thickness: .5,
+                                indent: 76,
+                                endIndent: 14),
+                            itemBuilder: (context, index) => ContentListItem(
+                              content: items[index],
+                              isLibraryItem: true,
+                              style: ContentItemStyle.list,
+                            ),
+                          )
+                        : LayoutBuilder(builder: (context, constraints) {
+                            //Fix for grid in mobile screen
+                            final availableWidth = constraints.maxWidth > 300 &&
+                                    constraints.maxWidth < 394
+                                ? 310.0
+                                : constraints.maxWidth;
+                            int columns = (availableWidth / itemWidth).floor();
+                            return SizedBox(
+                              width: availableWidth,
+                              child: GridView.builder(
+                                  physics: const BouncingScrollPhysics(),
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    childAspectRatio: (itemWidth / itemHeight),
+                                  ),
+                                  controller:
+                                      ScrollController(keepScrollOffset: false),
+                                  shrinkWrap: true,
+                                  scrollDirection: Axis.vertical,
+                                  padding: const EdgeInsets.only(
+                                      bottom: 200, top: 10),
+                                  itemCount: isAlbumContent
+                                      ? libralbumCntrller.libraryAlbums.length
+                                      : librplstCntrller
+                                          .libraryPlaylists.length,
+                                  itemBuilder: (context, index) => Center(
+                                        child: ContentListItem(
+                                          content: isAlbumContent
+                                              ? libralbumCntrller
+                                                  .libraryAlbums[index]
+                                              : librplstCntrller
+                                                  .libraryPlaylists[index],
+                                          isLibraryItem: true,
+                                        ),
+                                      )),
+                            );
+                          })
+                    : Center(
+                        child: Text(
+                        "noBookmarks".tr,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ));
+              },
             ),
           )
         ],
@@ -294,7 +300,7 @@ class LibraryArtistWidget extends StatelessWidget {
                   child: Center(
                       child: Text(
                   "noBookmarks".tr,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ))))
         ],
       ),

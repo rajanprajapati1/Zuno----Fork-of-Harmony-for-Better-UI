@@ -159,67 +159,48 @@ class SortWidget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Padding(
-                      padding: EdgeInsets.only(left: titleLeftPadding),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Text(itemCountTitle),
-                          if (itemIcon != null)
-                            Icon(
-                              Icons.music_note,
-                              size: 15,
-                              color: Theme.of(context).colorScheme.secondary,
-                            )
-                        ],
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: titleLeftPadding),
+                        child: Text(
+                          itemIcon == null ? itemCountTitle
+                              : '$itemCountTitle ${"songs".tr.toLowerCase()}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                       ),
                     ),
-                    Obx(
-                      () => _customIconButton(
-                        isSelected:
-                            controller.sortType.value == SortType.Name,
-                        icon: Icons.sort_by_alpha,
-                        tooltip: "sortByName".tr,
-                        onPressed: () {
-                          controller.onSortByName(onSort);
-                        },
-                      ),
+                    PopupMenuButton<SortType>(
+                      tooltip: "sortByName".tr,
+                      icon: const Icon(Icons.sort_rounded, size: 22),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18)),
+                      itemBuilder: (_) => [
+                        for (final entry in {
+                          SortType.Name: "sortByName".tr,
+                          if (requiredSortTypes.contains(SortType.Date))
+                            SortType.Date: "sortByDate".tr,
+                          if (requiredSortTypes.contains(SortType.Duration))
+                            SortType.Duration: "sortByDuration".tr,
+                        }.entries)
+                          CheckedPopupMenuItem(
+                            value: entry.key,
+                            checked: controller.sortType.value == entry.key,
+                            child: Text(entry.value),
+                          ),
+                      ],
+                      onSelected: (type) {
+                        controller.sortType.value = type;
+                        onSort(type, controller.isAscending.value);
+                      },
                     ),
-                    requiredSortTypes.contains(SortType.Date)
-                        ? Obx(
-                            () => _customIconButton(
-                              isSelected:
-                                  controller.sortType.value == SortType.Date,
-                              icon: Icons.calendar_month,
-                              tooltip: "sortByDate".tr,
-                              onPressed: () {
-                                controller.onSortByDate(onSort);
-                              },
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                    requiredSortTypes.contains(SortType.Duration)
-                        ? Obx(() => _customIconButton(
-                              isSelected: controller.sortType.value ==
-                                  SortType.Duration,
-                              tooltip: "sortByDuration".tr,
-                              icon: Icons.timer,
-                              onPressed: () {
-                                controller.onSortByDuration(onSort);
-                              },
-                            ))
-                        : const SizedBox.shrink(),
-                    const Expanded(child: SizedBox()),
-                    Obx(
-                      () => _customIconButton(
-                        icon: controller.isAscending.value
-                            ? Icons.arrow_downward
-                            : Icons.arrow_upward,
-                        tooltip: "sortAscendNDescend".tr,
-                        onPressed: () {
-                          controller.onAscendNDescend(onSort);
-                        },
-                      ),
+                    _customIconButton(
+                      icon: controller.isAscending.value
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      tooltip: "sortAscendNDescend".tr,
+                      onPressed: () => controller.onAscendNDescend(onSort),
                     ),
                     if (isImportFeatureRequired)
                       _customIconButton(
@@ -239,7 +220,7 @@ class SortWidget extends StatelessWidget {
                     if (isAdditionalOperationRequired)
                       PopupMenuButton(
                         child: const Icon(
-                          Icons.more_vert,
+                          Icons.more_horiz_rounded,
                           size: 20,
                         ),
                         // Callback that sets the selected popup menu item.
@@ -328,15 +309,12 @@ class SortWidget extends StatelessWidget {
   Widget _customIconButton({
     required IconData icon,
     required String tooltip,
-    bool? isSelected,
     Function()? onPressed,
   }) {
     return IconButton(
       icon: Icon(icon),
       padding: const EdgeInsets.all(0),
-      color: isSelected == null || isSelected == true
-          ? Theme.of(Get.context!).textTheme.bodySmall!.color
-          : Theme.of(Get.context!).colorScheme.secondary,
+      color: Theme.of(Get.context!).colorScheme.onSurface,
       iconSize: 20,
       splashRadius: 20,
       visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
@@ -364,21 +342,6 @@ class SortWidgetController extends GetxController {
 
   void toggleSelectAll(bool val) {
     isAllSelected.value = val;
-  }
-
-  void onSortByName(Function onSort) {
-    sortType.value = SortType.Name;
-    onSort(sortType.value, isAscending.value);
-  }
-
-  void onSortByDuration(Function onSort) {
-    sortType.value = SortType.Duration;
-    onSort(sortType.value, isAscending.value);
-  }
-
-  void onSortByDate(Function onSort) {
-    sortType.value = SortType.Date;
-    onSort(sortType.value, isAscending.value);
   }
 
   void onAscendNDescend(Function onSort) {

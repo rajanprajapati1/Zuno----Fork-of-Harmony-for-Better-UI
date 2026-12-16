@@ -28,12 +28,6 @@ abstract class PlaylistAlbumScreenControllerBase extends GetxController {
   /// Observable boolean indicating whether the album/playlist is added to the library.
   final RxBool isAddedToLibrary = false.obs;
 
-  /// Observable double representing the scroll offset.
-  final RxDouble scrollOffset = 0.0.obs;
-
-  /// Observable boolean indicating whether the app bar title is visible.
-  final RxBool appBarTitleVisible = false.obs;
-
   /// Observable boolean indicating whether the album/playlist is downloaded.
   final RxBool isDownloaded = false.obs;
 

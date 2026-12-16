@@ -1,8 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:zuno/ui/utils/brand.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../../widgets/collection_controls.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
@@ -54,111 +53,20 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     );
   }
 
-  /// "Liked Songs" hero: gradient cover, title, count and play controls.
   Widget _buildHeader(BuildContext context) {
-    final playerController = Get.find<PlayerController>();
-    final count = _songs.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const PageTitle('Favourites'),
-        const SizedBox(height: 20),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                width: 116,
-                height: 116,
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.circular(16)),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [kAccentDeep, Color(0xFFFF7190)],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 18,
-                        offset: Offset(0, 8)),
-                  ],
-                ),
-                child: Center(
-                  child: SvgPicture.asset(
-                    'assets/icons/nav_favourites.svg',
-                    width: 46,
-                    height: 46,
-                    colorFilter: const ColorFilter.mode(
-                        Colors.white, BlendMode.srcIn),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('PLAYLIST',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.4,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5))),
-                    const SizedBox(height: 4),
-                    Text('Liked Songs',
-                        style: headerFont(
-                            size: 32,
-                            color: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.color)),
-                    const SizedBox(height: 6),
-                    Text('$count song${count == 1 ? '' : 's'}',
-                        style: TextStyle(
-                            fontSize: 13.5,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55))),
-                  ],
-                ),
-              ),
-            ],
-          ),
+    final player = Get.find<PlayerController>();
+    return Column(children: [
+      PageTitle('favorites'.tr,
+          trailing: Text('${_songs.length}',
+              style: Theme.of(context).textTheme.bodyMedium)),
+      if (_songs.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        CollectionPlayback(
+          play: () => player.playPlayListSong(List.of(_songs), 0),
+          shuffle: () => player.playPlayListSong(List.of(_songs)..shuffle(), 0),
         ),
-        if (count > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 8),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Shuffle',
-                  icon: Icon(Icons.shuffle_rounded,
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
-                  onPressed: () => playerController.playPlayListSong(
-                      (List<MediaItem>.from(_songs)..shuffle()), 0),
-                ),
-                const Spacer(),
-                Material(
-                  color: kAccent,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () =>
-                        playerController.playPlayListSong(_songs, 0),
-                    child: const SizedBox(
-                      width: 52,
-                      height: 52,
-                      child: Icon(Icons.play_arrow_rounded,
-                          size: 32, color: Colors.white),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-              ],
-            ),
-          ),
       ],
-    );
+    ]);
   }
 
   Widget _buildEmpty(BuildContext context) {
@@ -167,17 +75,28 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
       child: Column(
         children: [
           Icon(Icons.favorite_border_rounded,
-              size: 40, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3)),
+              size: 40,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.3)),
           const SizedBox(height: 14),
           Text('Songs you like will appear here',
               style: TextStyle(
                   fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
+                  fontWeight: FontWeight.w500,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.85))),
           const SizedBox(height: 6),
           Text('Tap the heart on any song to save it.',
               style: TextStyle(
-                  fontSize: 13.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45))),
+                  fontSize: 13.5,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.45))),
         ],
       ),
     );
@@ -236,10 +155,9 @@ class _SongTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final artistStr = (song.extras?['artists'] as List?)
-            ?.map((a) => a['name'])
-            .join(', ') ??
-        '';
+    final artistStr =
+        (song.extras?['artists'] as List?)?.map((a) => a['name']).join(', ') ??
+            '';
 
     return InkWell(
       borderRadius: BorderRadius.circular(8),
@@ -302,7 +220,10 @@ class _SongTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.45),
                             fontSize: 13,
                           ),
                     ),
@@ -313,8 +234,12 @@ class _SongTile extends StatelessWidget {
 
             // More button
             IconButton(
-              icon: Icon(Icons.more_vert,
-                  size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4)),
+              icon: Icon(Icons.more_horiz_rounded,
+                  size: 18,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.4)),
               onPressed: () {
                 final scaffoldCtx =
                     playerController.homeScaffoldkey.currentContext ?? context;
