@@ -1,8 +1,9 @@
 import 'package:zuno/ui/utils/brand.dart';
-import 'dart:ui';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
@@ -17,15 +18,30 @@ import 'package:zuno/ui/screens/Movies/movie_search_screen.dart';
 import 'package:zuno/ui/screens/Movies/tv_show_detail_screen.dart';
 import 'package:zuno/ui/screens/Movies/tv_show_discover_screen.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen.dart';
+import 'package:zuno/ui/widgets/bottom_nav_bar.dart';
 import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/widgets/movie_theme.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 import 'package:zuno/ui/widgets/zuno_app_drawer.dart';
 
-enum _MoviePage { home, series, movies, sport, tv, search, watchlist }
+enum _MoviePage { home, series, movies, tv, search, watchlist }
 
 class MovieHome extends StatefulWidget {
   const MovieHome({super.key});
+
+  static final _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  static Widget detailDock() {
+    final home =
+        _scaffoldKey.currentContext?.findAncestorStateOfType<_MovieHomeState>();
+    if (home == null) return const SizedBox.shrink();
+    final route = ModalRoute.of(home.context);
+    return home._buildGlassBottomNavBar(onSelect: (page) {
+      if (route == null || !route.isActive) return;
+      Navigator.of(home.context).popUntil((entry) => entry == route);
+      home._openPage(page);
+    });
+  }
 
   @override
   State<MovieHome> createState() => _MovieHomeState();
@@ -33,6 +49,14 @@ class MovieHome extends StatefulWidget {
 
 class _MovieHomeState extends State<MovieHome> {
   _MoviePage _selected = _MoviePage.home;
+  bool _headerHidden = false;
+
+  bool _trackFeed(ScrollUpdateNotification event) {
+    if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
+    final hide = event.metrics.extentBefore > 48;
+    if (hide != _headerHidden) setState(() => _headerHidden = hide);
+    return false;
+  }
 
   @override
   void initState() {
@@ -47,37 +71,30 @@ class _MovieHomeState extends State<MovieHome> {
     }
   }
 
-  static const _topTabs = [
-    (_MoviePage.home, 'Home'),
-    (_MoviePage.series, 'Series'),
-    (_MoviePage.movies, 'Movies'),
-    (_MoviePage.tv, 'Live TV'),
-    (_MoviePage.sport, 'Sport'),
-  ];
-
   static const _bottomTabs = {
     _MoviePage.home: _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _MoviePage.watchlist: _NavItem(
-      Icons.bookmark_border_rounded,
-      Icons.bookmark_rounded,
-      'Watchlist',
-    ),
+    _MoviePage.movies:
+        _NavItem(Icons.movie_outlined, Icons.movie_rounded, 'Movies'),
     _MoviePage.tv:
         _NavItem(Icons.live_tv_outlined, Icons.live_tv_rounded, 'Live TV'),
-    _MoviePage.search:
-        _NavItem(Icons.search_outlined, Icons.search_rounded, 'Search'),
+    _MoviePage.watchlist: _NavItem(
+        Icons.bookmark_border_rounded, Icons.bookmark_rounded, 'My List'),
   };
 
   void _openPage(_MoviePage page) {
     if (_selected == page) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _selected = page);
+    setState(() {
+      _selected = page;
+      _headerHidden = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final showBottomNav = MediaQuery.viewInsetsOf(context).bottom == 0;
 
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final hasArtwork = switch (_selected) {
       _MoviePage.home || _MoviePage.series || _MoviePage.movies => true,
       _ => false,
@@ -91,27 +108,29 @@ class _MovieHomeState extends State<MovieHome> {
           topInset: topInset,
         ),
       _MoviePage.series => TvShowDiscoverScreen(topInset: topInset),
-      _MoviePage.sport => const LiveTvScreen(
-          key: ValueKey(_MoviePage.sport),
-          sportsOnly: true,
-        ),
       _MoviePage.tv => const LiveTvScreen(key: ValueKey(_MoviePage.tv)),
       _MoviePage.search => const MovieSearchScreen(),
       _MoviePage.watchlist => const _WatchlistView(),
     };
 
-    final hasTopBar = _selected != _MoviePage.search &&
-        _selected != _MoviePage.watchlist;
+    final hasTopBar =
+        _selected != _MoviePage.search && _selected != _MoviePage.watchlist;
 
+    final showHeader = hasTopBar && !(hasArtwork && _headerHidden);
     Widget feed = Padding(
       padding: EdgeInsets.only(
-        top: hasArtwork ? 0 : topInset + (hasTopBar ? 96 : 0),
+        top: hasArtwork ? 0 : topInset + (hasTopBar ? movieHeaderHeight : 0),
       ),
       child: Builder(
         builder: (context) => MediaQuery.removePadding(
           context: context,
           removeTop: true,
-          child: content,
+          child: hasArtwork
+              ? NotificationListener<ScrollUpdateNotification>(
+                  onNotification: _trackFeed,
+                  child: content,
+                )
+              : content,
         ),
       ),
     );
@@ -131,9 +150,9 @@ class _MovieHomeState extends State<MovieHome> {
 
     return Theme(
       data: ThemeData(
-        brightness: Brightness.light,
+        brightness: Brightness.dark,
         scaffoldBackgroundColor: movieBackground,
-        colorScheme: const ColorScheme.light(
+        colorScheme: const ColorScheme.dark(
           primary: movieAccent,
           onPrimary: kInk,
           secondary: movieAccentDeep,
@@ -143,12 +162,16 @@ class _MovieHomeState extends State<MovieHome> {
       ),
       child: ZunoSyncDrawerHost(
         drawer: const ZunoAppDrawer(currentMode: 'movies'),
-        child: Scaffold(
-          extendBody: showBottomNav,
-          body: Stack(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light
+              .copyWith(statusBarColor: Colors.transparent),
+          child: Scaffold(
+            key: MovieHome._scaffoldKey,
+            body: Stack(
+              fit: StackFit.expand,
               children: [
                 AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
+                  duration: reduceMotion ? Duration.zero : Motion.medium,
                   switchInCurve: Motion.curve,
                   switchOutCurve: Curves.easeIn,
                   transitionBuilder: (child, anim) => FadeTransition(
@@ -171,179 +194,138 @@ class _MovieHomeState extends State<MovieHome> {
                   left: 0,
                   right: 0,
                   child: AnimatedSlide(
-                    duration: Motion.medium,
+                    duration: reduceMotion ? Duration.zero : Motion.medium,
                     curve: Motion.curve,
-                    offset: hasTopBar ? Offset.zero : const Offset(0, -1),
+                    offset: showHeader ? Offset.zero : const Offset(0, -1),
                     child: AnimatedOpacity(
-                      duration: Motion.fast,
-                      opacity: hasTopBar ? 1 : 0,
+                      duration: reduceMotion ? Duration.zero : Motion.fast,
+                      opacity: showHeader ? 1 : 0,
                       child: IgnorePointer(
-                        ignoring: !hasTopBar,
-                        child: _buildHboTopBar(topInset),
+                        ignoring: !showHeader,
+                        child: _buildMaxHeader(topInset),
                       ),
                     ),
                   ),
                 ),
+                if (showBottomNav) _buildGlassBottomNavBar(),
               ],
             ),
-          bottomNavigationBar: showBottomNav ? _buildGlassBottomNavBar() : null,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHboTopBar(double topInset) {
+  Widget _buildMaxHeader(double topInset) {
+    final title = _selected == _MoviePage.series
+        ? 'Series'
+        : _bottomTabs[_selected]?.label ?? 'Home';
     return Container(
-        padding: EdgeInsets.fromLTRB(16, topInset + 8, 12, 10),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.white.withValues(alpha: 0.98),
-              Colors.white.withValues(alpha: 0.84),
-              Colors.transparent,
-            ],
-            stops: const [0.0, 0.65, 1.0],
+      padding:
+          EdgeInsets.fromLTRB(movieGutter, topInset + 4, movieGutter - 4, 12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.black87, Colors.transparent],
+        ),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: PopupMenuButton<_MoviePage>(
+              tooltip: 'Browse films and series',
+              onSelected: _openPage,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: _MoviePage.home, child: Text('Home')),
+                PopupMenuItem(value: _MoviePage.movies, child: Text('Movies')),
+                PopupMenuItem(value: _MoviePage.series, child: Text('Series')),
+              ],
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                    child: Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: movieTitle(size: 30)
+                            .copyWith(fontWeight: FontWeight.w800))),
+                const Icon(Icons.expand_more_rounded, color: Colors.white70),
+              ]),
+            ),
           ),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                RichText(
-                  text: const TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'ZUNO',
-                        style: TextStyle(
-                          color: kInk,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-                      TextSpan(
-                        text: ' max',
-                        style: TextStyle(
-                          color: Colors.black87,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Switch to Music',
-                  onPressed: _switchToMusic,
-                  icon: const Icon(Icons.music_note_rounded,
-                      color: kInk, size: 22),
-                ),
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () =>
-                      SettingsScreen.open(context, isMovies: true),
-                  icon: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: kInk.withValues(alpha: 0.16),
-                      border: Border.all(
-                        color: kInk.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: const Icon(Icons.person_rounded,
-                        color: kInk, size: 17),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final (page, label) in _topTabs)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 22),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _openPage(page),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              label,
-                              style: TextStyle(
-                                color: _selected == page
-                                    ? kInk
-                                    : kInk.withValues(alpha: 0.70),
-                                fontSize: 15,
-                                fontWeight: _selected == page
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              height: 2.5,
-                              width: _selected == page ? 34 : 0,
-                              decoration: BoxDecoration(
-                                color: kInk,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+        IconButton(
+          tooltip: 'Switch to Music',
+          onPressed: _switchToMusic,
+          icon: const Icon(Icons.music_note_rounded, color: Colors.white),
         ),
+        IconButton.filled(
+          tooltip: 'Settings',
+          style: IconButton.styleFrom(
+              backgroundColor: const Color(0xCC3A5264),
+              foregroundColor: Colors.white),
+          onPressed: () => SettingsScreen.open(context, isMovies: true),
+          icon: const Icon(Icons.person_outline_rounded),
+        ),
+      ]),
     );
   }
 
-  Widget _buildGlassBottomNavBar() {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
-          height: 50 + bottomInset,
-          padding: EdgeInsets.only(bottom: bottomInset),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.white.withValues(alpha: 0.90),
-                Colors.white.withValues(alpha: 0.90),
-              ],
+  Widget _buildGlassBottomNavBar({ValueChanged<_MoviePage>? onSelect}) {
+    final select = onSelect ?? _openPage;
+    final activeTab =
+        _selected == _MoviePage.series ? _MoviePage.movies : _selected;
+    return Positioned(
+      left: 14,
+      right: 14,
+      bottom: 8,
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SizedBox(
+              height: 62,
+              child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: DockGlass(
+                        dark: true,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: Row(children: [
+                            for (final entry in _bottomTabs.entries)
+                              Expanded(
+                                  child: _GlassNavItem(
+                                item: entry.value,
+                                selected: activeTab == entry.key,
+                                onTap: () => select(entry.key),
+                              )),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox.square(
+                      dimension: 62,
+                      child: DockGlass(
+                        dark: true,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: IconButton(
+                            tooltip: 'Search',
+                            onPressed: () => select(_MoviePage.search),
+                            color: _selected == _MoviePage.search
+                                ? movieAccent
+                                : movieInk,
+                            icon: const Icon(Icons.search_rounded, size: 29),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ]),
             ),
-            border: Border(
-              top: BorderSide(color: kInk.withValues(alpha: 0.12)),
-            ),
-          ),
-          child: Row(
-            children: [
-              for (final entry in _bottomTabs.entries)
-                Expanded(
-                  child: _GlassNavItem(
-                    item: entry.value,
-                    selected: _selected == entry.key,
-                    onTap: () => _openPage(entry.key),
-                  ),
-                ),
-            ],
           ),
         ),
       ),
@@ -376,36 +358,41 @@ class _GlassNavItem extends StatelessWidget {
       child: Tooltip(
         message: item.label,
         excludeFromSemantics: true,
-        child: InkResponse(
+        child: InkWell(
           onTap: onTap,
-          radius: 28,
-          child: Center(
+          customBorder: const StadiumBorder(),
+          child: ExcludeSemantics(
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: selected
-                    ? RadialGradient(colors: [
-                        kInk.withValues(alpha: 0.22),
-                        kInk.withValues(alpha: 0.0),
-                      ])
-                    : null,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Motion.fast,
+              curve: Motion.curve,
+              margin: const EdgeInsets.all(4),
+              decoration: ShapeDecoration(
+                shape: const StadiumBorder(),
+                color: selected ? const Color(0x32FFFFFF) : Colors.transparent,
               ),
-              child: Center(
-                child: AnimatedScale(
-                  duration: const Duration(milliseconds: 250),
-                  scale: selected ? 1.05 : 1.0,
-                  child: Icon(
-                    selected ? item.activeIcon : item.icon,
-                    size: 25,
-                    color: selected
-                        ? kInk
-                        : kInk.withValues(alpha: 0.45),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(selected ? item.activeIcon : item.icon,
+                      size: 23, color: selected ? movieAccent : movieInk),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: selected ? movieAccent : movieInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -430,14 +417,15 @@ class _WatchlistView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+              padding:
+                  const EdgeInsets.fromLTRB(movieGutter, 12, movieGutter, 10),
               child: Obx(() {
                 final count = streamService.watchlist.length;
                 return Row(
                   children: [
                     Text(
                       'My List',
-                      style: movieTitle(size: 26, color: kInk),
+                      style: movieTitle(size: 26, color: movieInk),
                     ),
                     const SizedBox(width: 10),
                     if (count > 0)
@@ -445,13 +433,13 @@ class _WatchlistView extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
-                          color: kInk.withValues(alpha: 0.10),
+                          color: movieInk.withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
                           '$count',
                           style: GoogleFonts.plusJakartaSans(
-                            color: Colors.black87,
+                            color: Colors.white70,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -475,7 +463,7 @@ class _WatchlistView extends StatelessWidget {
                             color: movieSurface,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: kInk.withValues(alpha: 0.08),
+                              color: movieInk.withValues(alpha: 0.08),
                             ),
                           ),
                           child: Icon(
@@ -487,14 +475,13 @@ class _WatchlistView extends StatelessWidget {
                         const SizedBox(height: 16),
                         Text(
                           'Your watchlist is empty',
-                          style:
-                              movieSectionTitle(size: 18, color: kInk),
+                          style: movieSectionTitle(size: 18, color: movieInk),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           'Save movies & TV shows to watch later',
                           style: GoogleFonts.plusJakartaSans(
-                            color: kInk.withValues(alpha: 0.5),
+                            color: movieInk.withValues(alpha: 0.5),
                             fontSize: 13.5,
                           ),
                         ),
@@ -504,8 +491,8 @@ class _WatchlistView extends StatelessWidget {
                 }
 
                 return GridView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                      16, 4, 16, movieScrollClearance(context)),
+                  padding: EdgeInsets.fromLTRB(movieGutter, 4, movieGutter,
+                      movieScrollClearance(context)),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 165,
                     childAspectRatio: 0.56,
@@ -540,8 +527,7 @@ class _WatchlistView extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(
                                           movieTileRadius),
                                       border: Border.all(
-                                        color: kInk
-                                            .withValues(alpha: 0.08),
+                                        color: movieInk.withValues(alpha: 0.08),
                                       ),
                                     ),
                                     child: ClipRRect(
@@ -560,7 +546,7 @@ class _WatchlistView extends StatelessWidget {
                                                   item.isTv
                                                       ? Icons.tv_rounded
                                                       : Icons.movie_rounded,
-                                                  color: Colors.black26,
+                                                  color: Colors.white38,
                                                   size: 36,
                                                 ),
                                               ),
@@ -571,7 +557,7 @@ class _WatchlistView extends StatelessWidget {
                                                 item.isTv
                                                     ? Icons.tv_rounded
                                                     : Icons.movie_rounded,
-                                                color: Colors.black26,
+                                                color: Colors.white38,
                                                 size: 36,
                                               ),
                                             ),
@@ -631,7 +617,7 @@ class _WatchlistView extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(
-                                color: kInk,
+                                color: movieInk,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),

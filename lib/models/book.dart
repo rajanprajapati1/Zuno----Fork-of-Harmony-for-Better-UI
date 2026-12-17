@@ -5,7 +5,7 @@ class Book {
   final String? coverUrl;
   final String? description;
   final List<String> subjects;
-  final String source; // 'gutendex' | 'openlibrary'
+  final String source; // 'openlibrary' | 'archive' | 'standardebooks' | 'google' | 'doab' | 'librivox'
   final String? epubUrl;
   final String? textUrl;
   final String? htmlUrl;
@@ -13,6 +13,7 @@ class Book {
   final String? audioListenUrl;
   final int downloadCount;
   final int? publishYear;
+  final int? pageCount;
   final String? localPath;
   final int lastChapterIndex;
   final double lastScrollOffset;
@@ -36,6 +37,7 @@ class Book {
     this.audioListenUrl,
     this.downloadCount = 0,
     this.publishYear,
+    this.pageCount,
     this.localPath,
     this.lastChapterIndex = 0,
     this.lastScrollOffset = 0.0,
@@ -83,6 +85,7 @@ class Book {
       audioListenUrl: audioListenUrl ?? this.audioListenUrl,
       downloadCount: downloadCount,
       publishYear: publishYear,
+      pageCount: pageCount,
       localPath: localPath ?? this.localPath,
       lastChapterIndex: lastChapterIndex ?? this.lastChapterIndex,
       lastScrollOffset: lastScrollOffset ?? this.lastScrollOffset,
@@ -108,6 +111,7 @@ class Book {
         'audioListenUrl': audioListenUrl,
         'downloadCount': downloadCount,
         'publishYear': publishYear,
+        'pageCount': pageCount,
         'localPath': localPath,
         'lastChapterIndex': lastChapterIndex,
         'lastScrollOffset': lastScrollOffset,
@@ -131,7 +135,7 @@ class Book {
               ?.map((e) => e.toString())
               .toList() ??
           const [],
-      source: (json['source'] ?? 'gutendex').toString(),
+      source: (json['source'] ?? 'openlibrary').toString(),
       epubUrl: json['epubUrl']?.toString(),
       textUrl: json['textUrl']?.toString(),
       htmlUrl: json['htmlUrl']?.toString(),
@@ -139,6 +143,7 @@ class Book {
       audioListenUrl: json['audioListenUrl']?.toString(),
       downloadCount: (json['downloadCount'] as num?)?.toInt() ?? 0,
       publishYear: (json['publishYear'] as num?)?.toInt(),
+      pageCount: (json['pageCount'] as num?)?.toInt(),
       localPath: json['localPath']?.toString(),
       lastChapterIndex: (json['lastChapterIndex'] as num?)?.toInt() ?? 0,
       lastScrollOffset: (json['lastScrollOffset'] as num?)?.toDouble() ?? 0.0,

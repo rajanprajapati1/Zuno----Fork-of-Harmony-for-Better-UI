@@ -1,4 +1,3 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/ui/widgets/motion.dart';
@@ -27,7 +26,8 @@ class MovieGenreTiles extends StatelessWidget {
       height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+        padding:
+            const EdgeInsets.symmetric(horizontal: movieGutter, vertical: 3),
         itemCount: genres.length + (includeAll ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
@@ -113,7 +113,7 @@ class _GenreTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: selected ? movieInk : kInk,
+                      color: movieInk,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       height: 1.1,

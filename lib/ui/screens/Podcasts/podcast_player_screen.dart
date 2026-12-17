@@ -1,3 +1,6 @@
+import 'package:flutter/services.dart';
+import 'package:zuno/ui/widgets/bottom_nav_bar.dart';
+import 'podcast_glass.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -240,9 +243,8 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
                   },
                   child: CircleAvatar(
                     radius: 24,
-                    backgroundColor: active
-                        ? kAccent
-                        : kInk.withValues(alpha: 0.08),
+                    backgroundColor:
+                        active ? kAccent : kInk.withValues(alpha: 0.08),
                     child: Text(
                       '${s}x',
                       style: TextStyle(
@@ -305,245 +307,264 @@ class _PodcastPlayerScreenState extends State<PodcastPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final ep = widget.episode;
+    return DecoratedBox(
+        decoration: podcastBackground,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            systemOverlayStyle: SystemUiOverlayStyle.dark
+                .copyWith(statusBarColor: Colors.transparent),
+            backgroundColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+            elevation: 0,
+            leadingWidth: 62,
+            leading: Padding(
+                padding: const EdgeInsets.only(left: 18),
+                child: Center(
+                    child: PodcastGlassButton(Icons.keyboard_arrow_down_rounded,
+                        'Close player', () => Navigator.of(context).pop()))),
+            centerTitle: true,
+            title: Text(ep.showTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: kInk, fontSize: 15, fontWeight: FontWeight.w600)),
+            actions: [
+              Padding(
+                  padding: const EdgeInsets.only(right: 18),
+                  child: PodcastGlassButton(
+                      Icons.notes_rounded, 'Episode notes', _openNotesSheet))
+            ],
+          ),
+          body: SafeArea(
+            child: LayoutBuilder(builder: (context, box) {
+              final artSize = (box.maxHeight * .43).clamp(144.0, 320.0);
+              return SingleChildScrollView(
+                  child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: Center(
+                          child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 580),
+                              child: Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                                  child:
+                                      _content(ep, artSize, box.maxWidth))))));
+            }),
+          ),
+        ));
+  }
+
+  Widget _controls(double width) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+          width: (width - 36).clamp(280.0, 544.0),
+          child: DockGlass(
+              child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.playlist_play_rounded,
+                                color: Colors.black87, size: 26),
+                            onPressed: _openNotesSheet,
+                          ),
+                          IconButton(
+                            iconSize: 32,
+                            icon: const Icon(Icons.replay_10_rounded,
+                                color: kInk),
+                            onPressed: () => _seekTo(
+                                _position - const Duration(seconds: 10)),
+                          ),
+                          IconButton.filled(
+                            tooltip: _playing ? "Pause" : "Play",
+                            onPressed: _togglePlayPause,
+                            style:
+                                IconButton.styleFrom(backgroundColor: kAccent),
+                            icon: Icon(
+                              _playing
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: kInk,
+                              size: 36,
+                            ),
+                          ),
+                          IconButton(
+                            iconSize: 32,
+                            icon: const Icon(Icons.forward_30_rounded,
+                                color: kInk),
+                            onPressed: () => _seekTo(
+                                _position + const Duration(seconds: 30)),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              _liked
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: _liked ? kAccentDeep : Colors.black87,
+                              size: 24,
+                            ),
+                            onPressed: () => setState(() => _liked = !_liked),
+                          ),
+                        ],
+                      ))))));
+  Widget _content(PodcastEpisode ep, double artSize, double width) {
     final maxMs = _duration.inMilliseconds > 0
         ? _duration.inMilliseconds.toDouble()
         : 1.0;
     final posMs = _position.inMilliseconds.toDouble().clamp(0.0, maxMs);
     final remaining = _duration - _position;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-          onPressed: () => Navigator.of(context).pop(),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: ep.isVideo && _videoController != null
+              ? AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Container(
+                    color: Colors.white,
+                    child: Video(controller: _videoController!),
+                  ),
+                )
+              : (ep.artworkUrl != null
+                  ? CachedNetworkImage(
+                      imageUrl: ep.artworkUrl!,
+                      width: artSize,
+                      height: artSize,
+                      fit: BoxFit.cover,
+                    )
+                  : Container(
+                      width: artSize,
+                      height: artSize,
+                      color: Colors.black12,
+                      child: const Icon(Icons.podcasts_rounded,
+                          size: 72, color: kAccent),
+                    )),
         ),
-        centerTitle: true,
-        title: Text(
+        const SizedBox(height: 28),
+
+        // Centered Episode Title & Show Name
+        Text(
+          ep.title,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: kInk,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
           ep.showTitle,
+          textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Episode notes',
-            icon: const Icon(Icons.notes_rounded),
-            onPressed: _openNotesSheet,
+          style: TextStyle(
+            fontSize: 14,
+            color: kInk.withValues(alpha: 0.65),
           ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 18),
-          child: Column(
-            children: [
-              const Spacer(),
-              // Google Podcasts large centered artwork / video
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: ep.isVideo && _videoController != null
-                    ? AspectRatio(
-                        aspectRatio: 16 / 9,
-                        child: Container(
-                          color: Colors.white,
-                          child: Video(controller: _videoController!),
-                        ),
-                      )
-                    : (ep.artworkUrl != null
-                        ? CachedNetworkImage(
-                            imageUrl: ep.artworkUrl!,
-                            width: 280,
-                            height: 280,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            width: 280,
-                            height: 280,
-                            color: Colors.black12,
-                            child: const Icon(Icons.podcasts_rounded,
-                                size: 72, color: kAccent),
-                          )),
-              ),
-              const Spacer(),
+        ),
+        const SizedBox(height: 20),
 
-              // Centered Episode Title & Show Name
-              Text(
-                ep.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: kInk,
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: CircularProgressIndicator(color: kAccent),
+          )
+        else if (_error != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              children: [
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.redAccent),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                ep.showTitle,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: kInk.withValues(alpha: 0.65),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: CircularProgressIndicator(color: kAccent),
-                )
-              else if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Column(
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.redAccent),
-                      ),
-                      const SizedBox(height: 10),
-                      ElevatedButton(
-                          onPressed: _initPlayer, child: const Text('Retry')),
-                    ],
-                  ),
-                )
-              else ...[
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape:
-                        const RoundSliderThumbShape(enabledThumbRadius: 6),
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: maxMs,
-                    value: posMs,
-                    activeColor: kAccent,
-                    inactiveColor: Colors.black12,
-                    onChanged: (v) =>
-                        _seekTo(Duration(milliseconds: v.round())),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(_fmt(_position),
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.black54)),
-                      Text(
-                          _duration > Duration.zero
-                              ? '-${_fmt(remaining)}'
-                              : '--:--',
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.black54)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Google Podcasts 5-item Primary Controls Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.playlist_play_rounded,
-                          color: Colors.black87, size: 26),
-                      onPressed: _openNotesSheet,
-                    ),
-                    IconButton(
-                      iconSize: 32,
-                      icon: const Icon(Icons.replay_10_rounded,
-                          color: kInk),
-                      onPressed: () =>
-                          _seekTo(_position - const Duration(seconds: 10)),
-                    ),
-                    GestureDetector(
-                      onTap: _togglePlayPause,
-                      child: CircleAvatar(
-                        radius: 31,
-                        backgroundColor: kAccent,
-                        child: Icon(
-                          _playing
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          color: kInk,
-                          size: 36,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      iconSize: 32,
-                      icon: const Icon(Icons.forward_30_rounded,
-                          color: kInk),
-                      onPressed: () =>
-                          _seekTo(_position + const Duration(seconds: 30)),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        _liked
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: _liked ? kAccent : Colors.black87,
-                        size: 24,
-                      ),
-                      onPressed: () => setState(() => _liked = !_liked),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Google Podcasts Secondary Utility Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    TextButton(
-                      onPressed: _openSpeedSheet,
-                      child: Text(
-                        '${_speed}x',
-                        style: const TextStyle(
-                          color: Colors.black87,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.notes_rounded,
-                          color: Colors.black87, size: 22),
-                      onPressed: _openNotesSheet,
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: kInk.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                      child: Text(
-                        ep.isVideo ? 'VIDEO' : 'AUDIO',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                    onPressed: _initPlayer, child: const Text('Retry')),
               ],
+            ),
+          )
+        else ...[
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+            ),
+            child: Slider(
+              min: 0,
+              max: maxMs,
+              value: posMs,
+              activeColor: kAccent,
+              inactiveColor: Colors.black12,
+              onChanged: (v) => _seekTo(Duration(milliseconds: v.round())),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(_fmt(_position),
+                    style:
+                        const TextStyle(fontSize: 12, color: Colors.black54)),
+                Text(
+                    _duration > Duration.zero ? '-${_fmt(remaining)}' : '--:--',
+                    style:
+                        const TextStyle(fontSize: 12, color: Colors.black54)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _controls(width),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              TextButton(
+                onPressed: _openSpeedSheet,
+                child: Text(
+                  '${_speed}x',
+                  style: const TextStyle(
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.notes_rounded,
+                    color: Colors.black87, size: 22),
+                onPressed: _openNotesSheet,
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: kInk.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  ep.isVideo ? 'VIDEO' : 'AUDIO',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.black87,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 }

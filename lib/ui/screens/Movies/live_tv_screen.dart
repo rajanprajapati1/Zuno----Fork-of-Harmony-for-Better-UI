@@ -1,4 +1,3 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -57,7 +56,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
       setState(() {
         _channels = channels;
         _filteredChannels = _matchingChannels(_searchController.text);
-        _categories = categories;
+        _categories = [
+          if (!widget.sportsOnly) 'sports',
+          for (final category in categories)
+            if (category.toLowerCase() != 'sports') category,
+        ];
         _isLoading = false;
       });
     } catch (e) {
@@ -71,7 +74,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
     return _channels.where((channel) {
       return channel.name.toLowerCase().contains(search) &&
           (_selectedCategory == null ||
-              channel.categories.contains(_selectedCategory));
+              channel.categories.any((category) =>
+                  category.toLowerCase() == _selectedCategory?.toLowerCase()));
     }).toList();
   }
 
@@ -127,13 +131,14 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
           children: [
             // Search bar
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              padding:
+                  const EdgeInsets.fromLTRB(movieGutter, 4, movieGutter, 10),
               child: Container(
                 decoration: BoxDecoration(
-                  color: kGrouped,
+                  color: movieSurface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: kInk.withValues(alpha: 0.10),
+                    color: movieInk.withValues(alpha: 0.10),
                   ),
                 ),
                 child: TextField(
@@ -141,7 +146,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                   onChanged: _filterChannels,
                   cursorColor: movieAccent,
                   style: GoogleFonts.plusJakartaSans(
-                    color: kInk,
+                    color: movieInk,
                     fontSize: 14.5,
                   ),
                   decoration: InputDecoration(
@@ -149,11 +154,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                         ? 'Search sports channels…'
                         : 'Search live channels…',
                     hintStyle: GoogleFonts.plusJakartaSans(
-                      color: kInk.withValues(alpha: 0.42),
+                      color: movieInk.withValues(alpha: 0.42),
                     ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: kInk.withValues(alpha: 0.55),
+                      color: movieInk.withValues(alpha: 0.55),
                       size: 20,
                     ),
                     suffixIcon: _searchController.text.isNotEmpty
@@ -164,7 +169,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                             },
                             icon: Icon(
                               Icons.close_rounded,
-                              color: kInk.withValues(alpha: 0.55),
+                              color: movieInk.withValues(alpha: 0.55),
                               size: 18,
                             ),
                           )
@@ -183,13 +188,16 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 height: 40,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: movieGutter - 4),
                   children: [
                     _buildCategoryChip('All', _selectedCategory == null,
                         () => _selectCategory(null)),
                     ..._categories.map(
                       (cat) => _buildCategoryChip(
-                        _formatCategory(cat),
+                        cat.toLowerCase() == 'sports'
+                            ? 'Live Sport'
+                            : _formatCategory(cat),
                         _selectedCategory == cat,
                         () => _selectCategory(cat),
                       ),
@@ -199,7 +207,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
               ),
             if (!_isLoading && _filteredChannels.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                padding:
+                    const EdgeInsets.fromLTRB(movieGutter, 12, movieGutter, 6),
                 child: Row(
                   children: [
                     Container(
@@ -234,7 +243,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                           Text(
                             'LIVE',
                             style: GoogleFonts.plusJakartaSans(
-                              color: kInk,
+                              color: movieInk,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.8,
@@ -247,7 +256,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                     Text(
                       '${_filteredChannels.length} channels',
                       style: GoogleFonts.plusJakartaSans(
-                        color: kInk.withValues(alpha: 0.6),
+                        color: movieInk.withValues(alpha: 0.6),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -269,17 +278,17 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                                 ? 'No sports channels found'
                                 : 'No channels found',
                             style: GoogleFonts.plusJakartaSans(
-                              color: kInk.withValues(alpha: 0.5),
+                              color: movieInk.withValues(alpha: 0.5),
                               fontSize: 15,
                             ),
                           ),
                         )
                       : GridView.builder(
                           padding: EdgeInsets.fromLTRB(
-                            16,
+                            movieGutter,
                             6,
-                            16,
-                            72 + MediaQuery.paddingOf(context).bottom,
+                            movieGutter,
+                            movieScrollClearance(context),
                           ),
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -314,9 +323,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
               color: isSelected ? movieAccent : movieSurface,
               borderRadius: BorderRadius.circular(100),
               border: Border.all(
-                color: isSelected
-                    ? movieAccent
-                    : kInk.withValues(alpha: 0.1),
+                color:
+                    isSelected ? movieAccent : movieInk.withValues(alpha: 0.1),
               ),
             ),
             child: Center(
@@ -324,8 +332,8 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                 label,
                 style: GoogleFonts.plusJakartaSans(
                   color: isSelected
-                      ? kInk
-                      : kInk.withValues(alpha: 0.65),
+                      ? Colors.black
+                      : movieInk.withValues(alpha: 0.65),
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -343,8 +351,9 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
   }
 
   Widget _buildChannelCard(TvChannel channel) {
-    final categoryLabel =
-        channel.categories.isNotEmpty ? _formatCategory(channel.categories.first) : 'Live';
+    final categoryLabel = channel.categories.isNotEmpty
+        ? _formatCategory(channel.categories.first)
+        : 'Live';
 
     return TVFocusWrapper(
       onTap: () => _playChannel(channel),
@@ -356,11 +365,11 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [kGrouped, Colors.white],
+              colors: [movieSurface, moviePanel],
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: kInk.withValues(alpha: 0.09),
+              color: movieInk.withValues(alpha: 0.09),
             ),
           ),
           child: Stack(
@@ -409,7 +418,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: GoogleFonts.plusJakartaSans(
-                        color: kInk,
+                        color: movieInk,
                         fontSize: 12.5,
                         height: 1.2,
                         fontWeight: FontWeight.w700,
@@ -421,7 +430,7 @@ class _LiveTvScreenState extends State<LiveTvScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
-                        color: kInk.withValues(alpha: 0.45),
+                        color: movieInk.withValues(alpha: 0.45),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -456,7 +465,9 @@ class _ChannelMonogram extends StatelessWidget {
     final list = parts.toList();
     if (list.isEmpty) return 'TV';
     if (list.length == 1) {
-      return list.first.substring(0, list.first.length.clamp(1, 2)).toUpperCase();
+      return list.first
+          .substring(0, list.first.length.clamp(1, 2))
+          .toUpperCase();
     }
     return (list[0][0] + list[1][0]).toUpperCase();
   }

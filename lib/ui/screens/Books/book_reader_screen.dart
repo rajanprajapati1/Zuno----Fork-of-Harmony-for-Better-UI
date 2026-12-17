@@ -82,8 +82,14 @@ class _BookReaderScreenState extends State<BookReaderScreen> {
       }
     } catch (e) {
       if (!mounted) return;
+      final msg = e.toString().toLowerCase();
+      final friendly = (msg.contains('timeout') || msg.contains('socketexception'))
+          ? 'The book server took too long to respond. Please check your connection and tap Retry.'
+          : msg.contains('no free downloadable')
+              ? 'No readable EPUB or text file was found for this book.'
+              : e.toString();
       setState(() {
-        _error = e.toString();
+        _error = friendly;
         _loading = false;
       });
     }

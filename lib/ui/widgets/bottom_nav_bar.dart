@@ -108,7 +108,7 @@ class _MusicDockState extends State<MusicDock> {
                                 ignoring: compact,
                                 child: Opacity(
                                   opacity: fade,
-                                  child: _Glass(
+                                  child: DockGlass(
                                     child: Row(children: [
                                       for (var i = 0; i < 4; i++)
                                         Expanded(child: _tab(i, true)),
@@ -127,7 +127,7 @@ class _MusicDockState extends State<MusicDock> {
                                 height: 52,
                                 child: Opacity(
                                   opacity: 2 * t - 1,
-                                  child: _Glass(child: _tab(i, false)),
+                                  child: DockGlass(child: _tab(i, false)),
                                 ),
                               ),
                           Positioned(
@@ -135,7 +135,7 @@ class _MusicDockState extends State<MusicDock> {
                             right: 60 * t,
                             bottom: 68 * (1 - t),
                             height: 56,
-                            child: _Glass(child: player!),
+                            child: DockGlass(child: player!),
                           ),
                         ]),
                       );
@@ -195,8 +195,9 @@ class _MusicDockState extends State<MusicDock> {
   }
 }
 
-class _Glass extends StatelessWidget {
-  const _Glass({required this.child});
+class DockGlass extends StatelessWidget {
+  const DockGlass({super.key, required this.child, this.dark = false});
+  final bool dark;
   final Widget child;
 
   @override
@@ -204,10 +205,10 @@ class _Glass extends StatelessWidget {
     return GlassContainer(
       quality: GlassQuality.premium,
       shape: const LiquidRoundedRectangle(borderRadius: 32),
-      settings: const LiquidGlassSettings(
-        glassColor: Color(0xd9ffffff),
+      settings: LiquidGlassSettings(
+        glassColor: dark ? const Color(0x8A26272D) : const Color(0xd9ffffff),
         thickness: 14,
-        blur: 14,
+        blur: dark ? 20 : 14,
         saturation: 1.15,
         lightIntensity: 0.7,
       ),

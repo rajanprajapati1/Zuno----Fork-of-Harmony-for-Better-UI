@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen.dart';
 import 'package:zuno/ui/screens/Settings/settings_screen_controller.dart';
@@ -46,6 +47,12 @@ void main() {
         final prefs = await Hive.openBox('AppPrefs');
         await prefs.put('streamingQuality', 1);
         await prefs.put('skipSilenceEnabled', false);
+        PackageInfo.setMockInitialValues(
+            appName: 'Zuno',
+            packageName: 'test.zuno',
+            version: '3.2.1',
+            buildNumber: '47',
+            buildSignature: '');
         final settings = Get.put(SettingsScreenController());
         await settings.resolveDownloadLocation(automatic: true);
         return directory;
@@ -91,8 +98,9 @@ void main() {
       expect(browser, findsNothing);
       expect(find.byType(DraggableScrollableSheet), findsNothing);
       expect(find.text('Profile'), findsOneWidget);
-      expect(find.text('Music'), findsOneWidget);
-      expect(find.text('Movies & TV'), findsOneWidget);
+      expect(find.text('My Zuno'), findsOneWidget);
+      expect(find.text('Version 3.2.1 (47)'), findsOneWidget);
+      expect(find.text('Movies & TV'), findsNothing);
       expect(
         Theme.of(tester.element(find.text('App Settings'))).brightness,
         Brightness.light,
@@ -105,6 +113,20 @@ void main() {
       await tester.tap(back);
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byTooltip('Search settings'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'language');
+      await tester.pumpAndSettle();
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('download'), findsNothing);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('About Zuno'));
+      await tester.pumpAndSettle();
+      expect(find.text('Latest release'), findsOneWidget);
+      expect(find.text('Version 3.2.1 (47)'), findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('App Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Profile'), findsNothing);
@@ -127,6 +149,12 @@ void main() {
 
       await tester.tap(browser);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('Music'), findsOneWidget);
+      expect(find.text('Movies & TV'), findsOneWidget);
+      expect(find.text('Podcasts'), findsOneWidget);
+      expect(find.text('ZunoTube'), findsOneWidget);
       await tester.runAsync(() async {
         await tester.tap(find.text(isMovies ? 'Music' : 'Movies & TV'));
         await Hive.box('AppPrefs').flush();

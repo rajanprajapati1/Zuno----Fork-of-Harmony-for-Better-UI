@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 
 import 'home.dart';
+import 'screens/Anime/anime_home.dart';
 import 'screens/Auth/login_screen.dart';
 import 'screens/Books/books_home.dart';
+import 'screens/KDrama/kdrama_home.dart';
 import 'screens/Movies/movie_home.dart';
 import 'screens/Podcasts/podcasts_home.dart';
 import 'screens/ZunoTube/zunotube_home.dart';
@@ -24,6 +26,8 @@ class AppGate extends StatelessWidget {
     if (prefs.get('isLoggedIn') != true) return const LoginScreen();
     return switch (prefs.get('appMode')) {
       'movies' => const MovieHome(),
+      'anime' => const AnimeHome(),
+      'kdrama' => const KdramaHome(),
       'books' => const BooksHome(),
       'podcasts' => const PodcastsHome(),
       'zunotube' => const ZunoTubeHome(),

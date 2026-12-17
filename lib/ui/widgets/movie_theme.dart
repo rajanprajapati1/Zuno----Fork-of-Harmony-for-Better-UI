@@ -1,23 +1,25 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const movieBackground = Colors.white;
-const movieSurface = kGrouped;
-const moviePanel = Color(0xFFE8E8EE);
-const movieAccent = kAccent;
-const movieAccentDeep = kAccentDeep;
+const movieBackground = Colors.black;
+const movieSurface = Color(0xFF191A20);
+const moviePanel = Color(0xFF272931);
+const movieAccent = Color(0xFF45B9FF);
+const movieAccentDeep = Color(0xFF17637D);
 const movieInk = Colors.white;
-const movieMuted = Color(0xFF65656D);
-const movieOutline = Color(0x2218181C);
-const movieTileRadius = 12.0;
+const movieMuted = Color(0xFFA6A7AF);
+const movieOutline = Color(0x26FFFFFF);
+const movieGutter = 18.0;
+const movieTileRadius = 14.0;
+const movieHeaderHeight = 68.0;
+const movieHeroInk = Color(0xBD090A0E);
 
 TextStyle movieDisplayTitle({required double size}) => GoogleFonts.figtree(
       fontWeight: FontWeight.w600,
       fontSize: size,
       height: 1.12,
       letterSpacing: -size * 0.022,
-      color: kInk,
+      color: movieInk,
     );
 
 TextStyle movieTitle({double size = 38, Color? color}) => TextStyle(
@@ -25,7 +27,7 @@ TextStyle movieTitle({double size = 38, Color? color}) => TextStyle(
       height: 1.12,
       fontWeight: FontWeight.w600,
       letterSpacing: -size * 0.026,
-      color: color ?? kInk,
+      color: color ?? movieInk,
     );
 
 TextStyle movieSectionTitle({double size = 22, Color? color}) => TextStyle(
@@ -33,9 +35,9 @@ TextStyle movieSectionTitle({double size = 22, Color? color}) => TextStyle(
       height: 1.25,
       fontWeight: FontWeight.w600,
       letterSpacing: -size * 0.018,
-      color: color ?? kInk,
+      color: color ?? movieInk,
     );
 
-/// Clears the docked 50dp glass navigation bar when drawing behind it.
+/// Clears the floating glass dock when drawing behind it.
 double movieScrollClearance(BuildContext context) =>
-    68 + MediaQuery.paddingOf(context).bottom;
+    86 + MediaQuery.paddingOf(context).bottom;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:zuno/services/session_guard.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter/services.dart';
+import '../../widgets/series_showcase.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 
@@ -36,39 +37,52 @@ const _modes = [
   ),
   _Mode(
     id: 'movies',
-    label: 'Movies',
+    label: 'Movies & TV',
     chip: 'Films, series & live TV',
     image: 'assets/onboarding/movies.jpg',
     icon: Icons.movie_rounded,
-    accent: kAccent,
+    accent: Color(0xff86ceff),
   ),
   _Mode(
     id: 'books',
     label: 'Books',
-    chip: 'E-books, classics & library',
+    chip: 'E-books and classics',
     icon: Icons.menu_book_rounded,
-    accent: kAccent,
+    accent: Color(0xffffcb85),
   ),
   _Mode(
     id: 'podcasts',
     label: 'Podcasts',
-    chip: 'Shows, RSS & YouTube videos',
+    chip: 'Audio and video shows',
     icon: Icons.podcasts_rounded,
-    accent: kAccent,
+    accent: Color(0xff85e5cb),
   ),
   _Mode(
     id: 'zunotube',
     label: 'ZunoTube',
-    chip: 'All YouTube videos & channels',
+    chip: 'Videos and channels',
     icon: Icons.play_circle_filled_rounded,
-    accent: kAccent,
+    accent: Color(0xffff9184),
+  ),
+  _Mode(
+    id: 'anime',
+    label: 'Anime',
+    chip: 'Subbed and dubbed series',
+    icon: Icons.auto_awesome_rounded,
+    accent: animeAccent,
+  ),
+  _Mode(
+    id: 'kdrama',
+    label: 'K-Drama',
+    chip: 'Korean and Asian dramas',
+    icon: Icons.theater_comedy_rounded,
+    accent: dramaAccent,
   ),
 ];
 
-/// Pick Movies or Music: two tall photo cards with a big label in the middle,
-/// round icon buttons in the corners and a glass chip at the bottom.
 class ModeSelectionScreen extends StatefulWidget {
-  const ModeSelectionScreen({super.key});
+  const ModeSelectionScreen({super.key, this.currentMode});
+  final String? currentMode;
 
   @override
   State<ModeSelectionScreen> createState() => _ModeSelectionScreenState();
@@ -80,221 +94,147 @@ class _ModeSelectionScreenState extends State<ModeSelectionScreen> {
   Future<void> _pick(int i) async {
     if (_selected != null) return;
     setState(() => _selected = i);
-    await Future.delayed(const Duration(milliseconds: 420));
+    if (widget.currentMode == _modes[i].id) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     await Hive.box('AppPrefs').put('appMode', _modes[i].id);
-    Get.offAllNamed('/');
+    if (mounted) Get.offAllNamed('/');
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Row(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: const Color(0xff08080b),
+          body: SafeArea(
+              child: Center(
+                  child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth >= 680;
+              return ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
                   children: [
-                    Expanded(
-                      child: Text('Pick your vibe',
-                          style: headerFont(size: 40, color: kInk)),
-                    ),
-                    TextButton.icon(
-                      onPressed: SessionGuard.confirmLogout,
-                      style: TextButton.styleFrom(
-                          foregroundColor: Colors.black87),
-                      icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: const Text('Log out'),
-                    ),
-                  ],
-                ),
-              ).appear(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
-                child: Text('You can switch anytime from Settings.',
-                    style: TextStyle(
-                        color: kInk.withValues(alpha: 0.55),
-                        fontSize: 14.5)),
-              ).appear(index: 1),
-              for (var i = 0; i < _modes.length; i++) ...[
-                if (i > 0) const SizedBox(height: 14),
-                Expanded(
-                  child: _ModeCard(
-                    mode: _modes[i],
-                    selected: _selected == i,
-                    dimmed: _selected != null && _selected != i,
-                    onTap: () => _pick(i),
-                  ).appear(index: 2 + i),
-                ),
-              ],
-            ],
-          ),
+                    Row(children: [
+                      Expanded(
+                          child: Text('Choose a mode',
+                              style: const TextStyle(
+                                  fontSize: 29,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -.8,
+                                  color: Colors.white))),
+                      if (widget.currentMode != null)
+                        IconButton(
+                            tooltip: 'Close',
+                            onPressed: () => Navigator.maybePop(context),
+                            icon: const Icon(Icons.close_rounded,
+                                color: Colors.white))
+                      else
+                        IconButton(
+                            tooltip: 'Log out',
+                            onPressed: SessionGuard.confirmLogout,
+                            icon: const Icon(Icons.logout_rounded,
+                                color: Colors.white70)),
+                    ]),
+                    const SizedBox(height: 4),
+                    const Text('Switch anytime from the side menu.',
+                        style: TextStyle(color: Colors.white60, fontSize: 15)),
+                    const SizedBox(height: 22),
+                    Wrap(spacing: 12, runSpacing: 10, children: [
+                      for (final (i, mode) in _modes.indexed)
+                        SizedBox(
+                          width: wide
+                              ? (box.maxWidth - 48) / 2
+                              : box.maxWidth - 36,
+                          child: _ModeCard(
+                              mode: mode,
+                              selected: _selected == null
+                                  ? mode.id == widget.currentMode
+                                  : _selected == i,
+                              onTap: () => _pick(i)),
+                        ),
+                    ]),
+                  ]);
+            }),
+          ))),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _ModeCard extends StatelessWidget {
-  const _ModeCard({
-    required this.mode,
-    required this.selected,
-    required this.dimmed,
-    required this.onTap,
-  });
+  const _ModeCard(
+      {required this.mode, required this.selected, required this.onTap});
   final _Mode mode;
   final bool selected;
-  final bool dimmed;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      duration: Motion.medium,
-      opacity: dimmed ? 0.35 : 1,
-      child: AnimatedScale(
-        duration: Motion.slow,
-        curve: Curves.easeOutBack,
-        scale: selected ? 1.03 : 1,
-        child: PressScale(
-          child: GestureDetector(
+  Widget build(BuildContext context) => PressScale(
+          child: Material(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: selected ? mode.accent : Colors.white10)),
+        color: const Color(0xff19191f),
+        child: InkWell(
             onTap: onTap,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (mode.image != null)
-                    Image.asset(mode.image!, fit: BoxFit.cover)
-                        .animate(onPlay: (c) => c.repeat(reverse: true))
-                        .scaleXY(
-                            begin: 1,
-                            end: 1.07,
-                            duration: const Duration(seconds: 12),
-                            curve: Curves.easeInOut)
-                  else
-                    Container(
+            child: Stack(children: [
+              if (mode.image != null)
+                Positioned.fill(
+                    child: Ink.image(
+                        image: AssetImage(mode.image!), fit: BoxFit.cover)),
+              Positioned.fill(
+                  child: Ink(
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            mode.accent.withValues(alpha: 0.35),
-                            const Color(0xFF1A1625),
-                            Colors.white,
-                          ],
-                        ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          mode.icon,
-                          size: 110,
-                          color: Colors.white.withValues(alpha: 0.12),
-                        ),
-                      ),
-                    ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.15),
-                          Colors.black.withValues(alpha: 0.25),
-                          Colors.black.withValues(alpha: 0.6),
-                        ],
-                      ),
-                    ),
-                  ),
-                  // selected ring
-                  AnimatedContainer(
-                    duration: Motion.medium,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(26),
-                      border: Border.all(
-                          color: selected ? mode.accent : Colors.transparent,
-                          width: 3),
-                    ),
-                  ),
-                  Positioned(
-                    top: 14,
-                    left: 14,
-                    child: _RoundBadge(
-                        child: Icon(mode.icon, size: 18, color: selected ? kInk : Colors.white)),
-                  ),
-                  Positioned(
-                    top: 14,
-                    right: 14,
-                    child: _RoundBadge(
-                      child: Icon(
-                          selected
-                              ? Icons.check_rounded
-                              : Icons.arrow_outward_rounded,
-                          size: 18,
-                          color: selected ? mode.accent : Colors.white),
-                    ),
-                  ),
-                  Center(
-                    child: Text(mode.label,
-                        style: headerFont(size: 64, color: Colors.white)
-                            .copyWith(shadows: const [
-                          Shadow(color: Colors.black54, blurRadius: 24)
-                        ])),
-                  ),
-                  Positioned(
-                    bottom: 16,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.play_arrow_rounded,
-                                size: 15, color: mode.accent),
-                            const SizedBox(width: 5),
-                            Text(mode.chip,
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                          gradient: LinearGradient(
+                colors: [
+                  const Color(0xff18181e),
+                  const Color(0xf218181e),
+                  Color.alphaBlend(
+                      mode.accent.withValues(alpha: .22), Colors.black54)
                 ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundBadge extends StatelessWidget {
-  const _RoundBadge({required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: const BoxDecoration(
-          color: Color(0xE6000000), shape: BoxShape.circle),
-      child: Center(child: child),
-    );
-  }
+                stops: const [0, .36, 1],
+              )))),
+              if (mode.image == null)
+                Positioned(
+                    right: 14,
+                    top: -19,
+                    child: Transform.rotate(
+                        angle: -.24,
+                        child: Icon(mode.icon,
+                            size: 128,
+                            color: mode.accent.withValues(alpha: .09)))),
+              Padding(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                  child: Row(children: [
+                    CircleAvatar(
+                        backgroundColor: mode.accent.withValues(alpha: .15),
+                        radius: 22,
+                        child: Icon(mode.icon, size: 24, color: mode.accent)),
+                    const SizedBox(width: 14),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(mode.label,
+                              style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -.45,
+                                  color: Colors.white)),
+                          const SizedBox(height: 3),
+                          Text(mode.chip,
+                              style: const TextStyle(
+                                  fontSize: 13, color: Colors.white70)),
+                        ])),
+                    Icon(
+                        selected
+                            ? Icons.check_rounded
+                            : Icons.chevron_right_rounded,
+                        color: selected ? mode.accent : Colors.white70),
+                  ])),
+            ])),
+      ));
 }

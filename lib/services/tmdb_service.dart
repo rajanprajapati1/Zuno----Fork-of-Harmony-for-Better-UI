@@ -1,3 +1,4 @@
+import 'package:zuno/models/title_extras.dart';
 import 'package:dio/dio.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/models/tv_show.dart';
@@ -187,7 +188,9 @@ class TmdbService {
     try {
       final response = await _tmdbGet('/movie/$movieId', queryParameters: {
         'language': 'en-US',
-        'append_to_response': 'credits,videos,similar,external_ids',
+        'append_to_response':
+            'credits,videos,similar,external_ids,images,release_dates',
+        'include_image_language': 'en,null',
       });
 
       final data = response.data;
@@ -214,6 +217,7 @@ class TmdbService {
           [];
 
       return MovieDetail(
+        extras: TitleExtras.fromTmdb(data),
         movie: movie,
         runtime: data['runtime'],
         genres: genres,
@@ -342,7 +346,9 @@ class TmdbService {
     try {
       final response = await _tmdbGet('/tv/$tvId', queryParameters: {
         'language': 'en-US',
-        'append_to_response': 'credits,videos,similar,external_ids',
+        'append_to_response':
+            'credits,videos,similar,external_ids,images,content_ratings',
+        'include_image_language': 'en,null',
       });
 
       final data = response.data;
@@ -375,6 +381,7 @@ class TmdbService {
           [];
 
       return TvShowDetail(
+        extras: TitleExtras.fromTmdb(data),
         show: show,
         numberOfSeasons: data['number_of_seasons'],
         numberOfEpisodes: data['number_of_episodes'],
@@ -437,7 +444,8 @@ class TmdbService {
       title: meta['name']?.toString() ?? '',
       overview: meta['description']?.toString(),
       posterPath: meta['poster']?.toString(),
-      backdropPath: meta['background']?.toString() ?? meta['poster']?.toString(),
+      backdropPath:
+          meta['background']?.toString() ?? meta['poster']?.toString(),
       releaseDate: year.isNotEmpty ? '$year-01-01' : null,
       voteAverage: rating,
       imdbId: imdbId.startsWith('tt') ? imdbId : null,
@@ -459,7 +467,8 @@ class TmdbService {
       name: meta['name']?.toString() ?? '',
       overview: meta['description']?.toString(),
       posterPath: meta['poster']?.toString(),
-      backdropPath: meta['background']?.toString() ?? meta['poster']?.toString(),
+      backdropPath:
+          meta['background']?.toString() ?? meta['poster']?.toString(),
       firstAirDate: year.isNotEmpty ? '$year-01-01' : null,
       voteAverage: rating,
       imdbId: imdbId.startsWith('tt') ? imdbId : null,
@@ -569,7 +578,8 @@ class TmdbService {
     }
   }
 
-  Future<MovieDetail> _cinemetaMovieDetail(int syntheticId, String imdbId) async {
+  Future<MovieDetail> _cinemetaMovieDetail(
+      int syntheticId, String imdbId) async {
     final response =
         await _fallbackDio.get('$_cinemetaBaseUrl/meta/movie/$imdbId.json');
     final meta = Map<String, dynamic>.from(response.data['meta'] ?? {});
@@ -605,6 +615,7 @@ class TmdbService {
         [];
 
     return MovieDetail(
+      extras: TitleExtras.fromCinemeta(meta),
       movie: movie,
       runtime: runtime,
       genres: genres,
@@ -676,6 +687,7 @@ class TmdbService {
         [];
 
     return TvShowDetail(
+      extras: TitleExtras.fromCinemeta(meta),
       show: show,
       numberOfSeasons: seasons.length,
       numberOfEpisodes: videos.length,

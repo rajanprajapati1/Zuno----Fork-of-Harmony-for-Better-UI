@@ -1,8 +1,10 @@
-import 'dart:ui';
+import 'package:flutter/services.dart';
+import 'package:zuno/ui/widgets/media_dock.dart';
+import 'package:zuno/ui/widgets/bottom_nav_bar.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
 import 'package:zuno/models/youtube_video.dart';
@@ -33,9 +35,10 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
   }
 
   static const _navItems = [
-    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.search_outlined, Icons.search_rounded, 'Search'),
-    _NavItem(Icons.video_library_outlined, Icons.video_library_rounded, 'Library'),
+    MediaDockItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+    MediaDockItem(Icons.search_outlined, Icons.search_rounded, 'Search'),
+    MediaDockItem(
+        Icons.video_library_outlined, Icons.video_library_rounded, 'Library'),
   ];
 
   void _switchMode(String mode) {
@@ -43,113 +46,89 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
     Get.offAllNamed('/');
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width > 800;
-    final page = switch (_selectedIndex) {
-      0 => const _ZunoTubeFeedTab(key: ValueKey(0)),
-      1 => const _ZunoTubeSearchTab(key: ValueKey(1)),
-      _ => const _ZunoTubeLibraryTab(key: ValueKey(2)),
-    };
-
-    return Theme(
-      data: ThemeData.light().copyWith(
-        scaffoldBackgroundColor: Colors.white,
-        colorScheme: const ColorScheme.light(
-          primary: kAccent, onPrimary: kInk, onSecondary: kInk,
-          secondary: kAccent,
-          surface: kGrouped,
-        ),
-      ),
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        extendBody: !isWide,
-        drawerEdgeDragWidth: 48,
-        drawer: ZunoAppDrawer(
-          currentMode: 'zunotube',
-          onExplore: () => setState(() => _selectedIndex = 1),
-          onRecents: () => setState(() => _selectedIndex = 2),
-        ),
-        body: isWide
-            ? Row(
-                children: [
-                  _buildSidebar(context),
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: 240.ms,
-                      child: page,
-                    ),
-                  ),
-                ],
-              )
-            : ZunoAppDrawer.edgeDetector(
-                child: AnimatedSwitcher(
-                  duration: 240.ms,
-                  child: page,
-                ),
-              ),
-        bottomNavigationBar: isWide ? null : _buildGlassBottomBar(),
-      ),
-    );
+  void _select(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _selectedIndex = index);
   }
 
-  Widget _buildGlassBottomBar() {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
-          height: 54 + bottomInset,
-          padding: EdgeInsets.only(bottom: bottomInset),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.white.withValues(alpha: 0.90),
-                Colors.white.withValues(alpha: 0.90),
-              ],
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width > 800;
+    final content = IndexedStack(
+      index: _selectedIndex,
+      sizing: StackFit.expand,
+      children: const [
+        _ZunoTubeFeedTab(),
+        _ZunoTubeSearchTab(),
+        _ZunoTubeLibraryTab()
+      ],
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Theme(
+        data: ThemeData.light().copyWith(
+          scaffoldBackgroundColor: Colors.white,
+          colorScheme: const ColorScheme.light(
+              primary: kAccentDeep,
+              secondary: kAccent,
+              onSecondary: kInk,
+              surface: kGrouped),
+        ),
+        child: ZunoSyncDrawerHost(
+          drawer: ZunoAppDrawer(
+              currentMode: 'zunotube',
+              onExplore: () => _select(1),
+              onRecents: () => _select(2)),
+          child: Scaffold(
+            extendBody: !wide,
+            body: DecoratedBox(
+              decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xfff6f9de), kGrouped, Colors.white],
+                      stops: [0, .16, .45])),
+              child: SafeArea(
+                  bottom: false,
+                  child: Row(children: [
+                    if (wide) _buildSidebar(context),
+                    Expanded(
+                        child: Column(children: [
+                      Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+                          child: Row(children: [
+                            Expanded(
+                                child: Text(
+                                    _selectedIndex == 0
+                                        ? 'ZunoTube'
+                                        : _navItems[_selectedIndex].label,
+                                    style: headerFont(color: kInk),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis)),
+                            Builder(
+                                builder: (ctx) => SizedBox.square(
+                                    dimension: 44,
+                                    child: DockGlass(
+                                      child: IconButton(
+                                          tooltip: 'Open menu',
+                                          icon: const Icon(Icons.menu_rounded,
+                                              color: kInk),
+                                          onPressed:
+                                              ZunoSyncDrawerScope.maybeOf(ctx)
+                                                  ?.open),
+                                    ))),
+                          ])),
+                      Expanded(child: content),
+                    ])),
+                  ])),
             ),
-            border: Border(
-              top: BorderSide(color: kInk.withValues(alpha: 0.10)),
-            ),
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < _navItems.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _selectedIndex = i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _selectedIndex == i
-                              ? _navItems[i].activeIcon
-                              : _navItems[i].icon,
-                          color: _selectedIndex == i
-                              ? kInk
-                              : kInk.withValues(alpha: 0.5),
-                          size: 22,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _navItems[i].label,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: _selectedIndex == i
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: _selectedIndex == i
-                                ? kInk
-                                : kInk.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
+            bottomNavigationBar: wide
+                ? null
+                : MediaDock(
+                    selected: _selectedIndex,
+                    onSelect: _select,
+                    items: _navItems),
           ),
         ),
       ),
@@ -158,7 +137,7 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
 
   Widget _buildSidebar(BuildContext context) {
     return Container(
-      width: 205,
+      width: 225,
       height: double.infinity,
       margin: const EdgeInsets.only(top: 8, bottom: 8, right: 4),
       decoration: const BoxDecoration(
@@ -168,8 +147,8 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
           bottomRight: Radius.circular(28),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
+        padding: EdgeInsets.zero,
         children: [
           const SizedBox(height: 28),
           Padding(
@@ -179,69 +158,57 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
                 const Icon(Icons.play_circle_filled_rounded,
                     color: kAccent, size: 30),
                 const SizedBox(width: 10),
-                Text('ZunoTube',
-                    style: headerFont(size: 22, color: kInk)),
+                Text('ZunoTube', style: headerFont(size: 22, color: kInk)),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              children: [
-                for (var i = 0; i < _navItems.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: TVFocusWrapper(
-                      onTap: () => setState(() => _selectedIndex = i),
-                      borderRadius: BorderRadius.circular(100),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(100),
-                          color: _selectedIndex == i
-                              ? kInk.withValues(alpha: 0.08)
-                              : Colors.transparent,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _selectedIndex == i
-                                  ? _navItems[i].activeIcon
-                                  : _navItems[i].icon,
-                              color: _selectedIndex == i
-                                  ? kInk
-                                  : Colors.grey[500],
-                              size: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              _navItems[i].label,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: _selectedIndex == i
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: _selectedIndex == i
-                                    ? kInk
-                                    : Colors.grey[500],
-                              ),
-                            ),
-                          ],
+          for (var i = 0; i < _navItems.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: TVFocusWrapper(
+                onTap: () => _select(i),
+                borderRadius: BorderRadius.circular(100),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(100),
+                    color: _selectedIndex == i
+                        ? kInk.withValues(alpha: 0.08)
+                        : Colors.transparent,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _selectedIndex == i
+                            ? _navItems[i].activeIcon
+                            : _navItems[i].icon,
+                        color: _selectedIndex == i ? kInk : Colors.grey[500],
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        _navItems[i].label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: _selectedIndex == i
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _selectedIndex == i ? kInk : Colors.grey[500],
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ListTile(
-                  leading: Icon(Icons.settings_outlined,
-                      color: Colors.grey[500], size: 20),
-                  title: Text('Settings',
-                      style: TextStyle(fontSize: 14, color: Colors.grey[500])),
-                  onTap: () => SettingsScreen.open(context),
                 ),
-              ],
+              ),
             ),
+          ListTile(
+            leading: Icon(Icons.settings_outlined,
+                color: Colors.grey[500], size: 20),
+            title: Text('Settings',
+                style: TextStyle(fontSize: 14, color: Colors.grey[500])),
+            onTap: () => SettingsScreen.open(context),
           ),
           _SwitchPill(
               icon: Icons.music_note_rounded,
@@ -276,329 +243,383 @@ class _ZunoTubeHomeState extends State<ZunoTubeHome> {
   }
 }
 
-class _ZunoTubeFeedTab extends StatefulWidget {
-  const _ZunoTubeFeedTab({super.key});
+const _categories = [
+  'Trending',
+  'Music',
+  'Tech',
+  'Gaming',
+  'Podcasts',
+  'Movies',
+  'News',
+  'Science'
+];
 
+class _ZunoTubeFeedTab extends StatefulWidget {
+  const _ZunoTubeFeedTab();
   @override
   State<_ZunoTubeFeedTab> createState() => _ZunoTubeFeedTabState();
 }
 
 class _ZunoTubeFeedTabState extends State<_ZunoTubeFeedTab> {
-  final _service = Get.find<ZunoTubeService>();
-  static const _categories = [
-    'Trending',
-    'Music',
-    'Tech',
-    'Gaming',
-    'Podcasts',
-    'Movies',
-    'News',
-    'Science',
-  ];
-  String _selected = _categories.first;
-  bool _loading = true;
-  List<YouTubeVideo> _videos = [];
-
+  String selected = _categories.first;
   @override
-  void initState() {
-    super.initState();
-    _load(_selected);
-  }
-
-  Future<void> _load(String cat) async {
-    setState(() {
-      _selected = cat;
-      _loading = true;
-    });
-    final query = cat == 'Trending' ? 'trending videos today' : '$cat videos';
-    final res =
-        await _service.searchVideos(query).catchError((_) => <YouTubeVideo>[]);
-    if (!mounted) return;
-    setState(() {
-      _videos = res;
-      _loading = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top + 10;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(18, topPad, 18, 10),
-          child: const Row(
-            children: [
-              Icon(Icons.play_circle_filled_rounded,
-                  color: kAccent, size: 26),
-              SizedBox(width: 8),
-              Text(
-                'ZunoTube',
-                style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w600,
-                  color: kInk,
-                ),
-              ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => Column(children: [
         SizedBox(
-          height: 36,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, idx) {
-              final c = _categories[idx];
-              final active = c == _selected;
-              return InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => _load(c),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? kInk
-                        : kInk.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    c,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : Colors.black87,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 10),
+            height: 44,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              scrollDirection: Axis.horizontal,
+              itemCount: _categories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, index) {
+                final category = _categories[index];
+                final active = selected == category;
+                return Semantics(
+                    selected: active,
+                    button: true,
+                    child: Material(
+                      shape: StadiumBorder(
+                          side: BorderSide(
+                              color: active ? kInk : Colors.black12)),
+                      color: active ? kInk : Colors.white70,
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () => setState(() => selected = category),
+                        child: Center(
+                            child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 17),
+                                child: Text(category,
+                                    style: TextStyle(
+                                        color: active ? Colors.white : kInk,
+                                        fontWeight: FontWeight.w600)))),
+                      ),
+                    ));
+              },
+            )),
         Expanded(
-          child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(color: kAccent))
-              : RefreshIndicator(
-                  onRefresh: () => _load(_selected),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
-                    itemCount: _videos.length,
-                    itemBuilder: (context, idx) =>
-                        _YouTubeFeedCard(video: _videos[idx]),
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
+            child: _VideoResults(
+                key: ValueKey(selected),
+                query: selected == 'Trending'
+                    ? 'trending videos today'
+                    : '$selected videos')),
+      ]);
 }
 
 class _ZunoTubeSearchTab extends StatefulWidget {
-  const _ZunoTubeSearchTab({super.key});
-
+  const _ZunoTubeSearchTab();
   @override
   State<_ZunoTubeSearchTab> createState() => _ZunoTubeSearchTabState();
 }
 
 class _ZunoTubeSearchTabState extends State<_ZunoTubeSearchTab> {
-  final _service = Get.find<ZunoTubeService>();
   final _ctrl = TextEditingController();
-  bool _loading = false;
-  List<YouTubeVideo> _results = [];
-
-  Future<void> _search(String q) async {
-    final query = q.trim();
-    if (query.isEmpty) return;
-    setState(() => _loading = true);
-    final res =
-        await _service.searchVideos(query).catchError((_) => <YouTubeVideo>[]);
-    if (!mounted) return;
-    setState(() {
-      _results = res;
-      _loading = false;
-    });
-  }
-
+  String query = '';
   @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top + 14;
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, topPad, 16, 12),
-          child: TextField(
-            controller: _ctrl,
-            textInputAction: TextInputAction.search,
-            onSubmitted: _search,
-            decoration: InputDecoration(
-              hintText: 'Search YouTube…',
-              prefixIcon: const Icon(Icons.search_rounded),
-              filled: true,
-              fillColor: kGrouped,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(100),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ),
-        Expanded(
-          child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(color: kAccent))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
-                  itemCount: _results.length,
-                  itemBuilder: (context, idx) =>
-                      _YouTubeFeedCard(video: _results[idx]),
-                ),
-        ),
-      ],
-    );
+  void _search(String text) {
+    FocusScope.of(context).unfocus();
+    setState(() => query = text.trim());
   }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: DockGlass(
+              child: Material(
+                  type: MaterialType.transparency,
+                  child: TextField(
+                    controller: _ctrl,
+                    onSubmitted: _search,
+                    onChanged: (text) {
+                      if (text.isEmpty) setState(() => query = '');
+                    },
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      hintText: 'Search YouTube',
+                      prefixIcon: IconButton(
+                          tooltip: 'Search',
+                          onPressed: () => _search(_ctrl.text),
+                          icon: const Icon(Icons.search_rounded)),
+                      suffixIcon: ValueListenableBuilder(
+                          valueListenable: _ctrl,
+                          builder: (_, value, __) => value.text.isEmpty
+                              ? const SizedBox.shrink()
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _ctrl.clear();
+                                    setState(() => query = '');
+                                  },
+                                  icon: const Icon(Icons.cancel_rounded))),
+                    ),
+                  )),
+            )),
+        Expanded(
+            child: query.isNotEmpty
+                ? _VideoResults(key: ValueKey(query), query: query)
+                : ListView(
+                    padding: _listInsets(context),
+                    children: [
+                      Text('Explore', style: sectionFont(color: kInk)),
+                      const SizedBox(height: 8),
+                      for (final category in _categories)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.trending_up_rounded,
+                              color: kInk),
+                          title: Text(category),
+                          trailing:
+                              const Icon(Icons.north_west_rounded, size: 18),
+                          onTap: () {
+                            _ctrl.text = category;
+                            _search(category);
+                          },
+                        ),
+                    ],
+                  )),
+      ]);
 }
 
-class _ZunoTubeLibraryTab extends StatelessWidget {
-  const _ZunoTubeLibraryTab({super.key});
+class _VideoResults extends StatefulWidget {
+  const _VideoResults({required super.key, required this.query});
+  final String query;
+  @override
+  State<_VideoResults> createState() => _VideoResultsState();
+}
 
+class _VideoResultsState extends State<_VideoResults> {
+  Future<List<YouTubeVideo>> _load() =>
+      Get.find<ZunoTubeService>().searchVideos(widget.query);
+  late Future<List<YouTubeVideo>> results = _load();
+
+  Future<void> _refresh() async {
+    setState(() => results = _load());
+    try {
+      await results;
+    } catch (_) {/* FutureBuilder displays the retry action. */}
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<YouTubeVideo>>(
+        future: results,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done &&
+              !snapshot.hasData)
+            return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError || snapshot.data!.isEmpty) {
+            return Center(
+                child: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(
+                  snapshot.hasError
+                      ? 'Couldn’t load videos'
+                      : 'No videos found',
+                  style: sectionFont(color: kInk)),
+              TextButton.icon(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Try again')),
+            ])));
+          }
+          return RefreshIndicator(
+              onRefresh: _refresh,
+              child: _VideoList(videos: snapshot.requireData));
+        },
+      );
+}
+
+class _ZunoTubeLibraryTab extends StatefulWidget {
+  const _ZunoTubeLibraryTab();
+  @override
+  State<_ZunoTubeLibraryTab> createState() => _ZunoTubeLibraryTabState();
+}
+
+class _ZunoTubeLibraryTabState extends State<_ZunoTubeLibraryTab> {
+  int selected = 0;
   @override
   Widget build(BuildContext context) {
     final service = Get.find<ZunoTubeService>();
-    final topPad = MediaQuery.of(context).padding.top + 14;
-    return Obx(() {
-      final hist = service.historyVideos;
-      final saved = service.savedVideos;
-      return ListView(
-        padding: EdgeInsets.fromLTRB(16, topPad, 16, 120),
-        children: [
-          const Text(
-            'Library',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              color: kInk,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text('Watch Later / Saved',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          if (saved.isEmpty)
-            Text('No saved videos yet.',
-                style: TextStyle(color: kInk.withValues(alpha: 0.55)))
-          else
-            for (final v in saved) _YouTubeFeedCard(video: v),
-          const SizedBox(height: 20),
-          const Text('History',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          if (hist.isEmpty)
-            Text('No watch history yet.',
-                style: TextStyle(color: kInk.withValues(alpha: 0.55)))
-          else
-            for (final v in hist) _YouTubeFeedCard(video: v),
-        ],
-      );
-    });
+    return Column(children: [
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: DockGlass(
+              child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(children: [
+              for (final (index, label) in ['Watch Later', 'History'].indexed)
+                Expanded(
+                    child: Semantics(
+                        selected: selected == index,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            backgroundColor:
+                                selected == index ? kInk : Colors.transparent,
+                            foregroundColor:
+                                selected == index ? Colors.white : kInk,
+                          ),
+                          onPressed: () => setState(() => selected = index),
+                          child: Text(label),
+                        ))),
+            ]),
+          ))),
+      Expanded(child: Obx(() {
+        final videos =
+            (selected == 0 ? service.savedVideos : service.historyVideos)
+                .toList();
+        if (videos.isNotEmpty)
+          return _VideoList(key: ValueKey(selected), videos: videos);
+        return Center(
+            child: SingleChildScrollView(
+                padding: _listInsets(context),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(
+                      selected == 0
+                          ? Icons.bookmark_border_rounded
+                          : Icons.history_rounded,
+                      size: 40,
+                      color: kInk),
+                  const SizedBox(height: 14),
+                  Text(selected == 0 ? 'No saved videos yet' : 'No history yet',
+                      style: sectionFont(color: kInk)),
+                  const SizedBox(height: 6),
+                  Text(
+                      selected == 0
+                          ? 'Tap the bookmark on a video to save it here.'
+                          : 'Videos you watch will appear here.',
+                      textAlign: TextAlign.center),
+                ])));
+      })),
+    ]);
   }
+}
+
+EdgeInsets _listInsets(BuildContext context) =>
+    EdgeInsets.fromLTRB(18, 16, 18, 20 + MediaQuery.paddingOf(context).bottom);
+
+class _VideoList extends StatelessWidget {
+  const _VideoList({super.key, required this.videos});
+  final List<YouTubeVideo> videos;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final columns = (box.maxWidth / 320).floor().clamp(1, 5);
+        return ListView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: _listInsets(context),
+          itemCount: (videos.length / columns).ceil(),
+          itemBuilder: (context, index) =>
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var col = 0; col < columns; col++) ...[
+              if (col > 0) const SizedBox(width: 16),
+              Expanded(
+                  child: index * columns + col < videos.length
+                      ? _YouTubeFeedCard(video: videos[index * columns + col])
+                      : const SizedBox.shrink()),
+            ],
+          ]),
+        );
+      });
 }
 
 class _YouTubeFeedCard extends StatelessWidget {
   const _YouTubeFeedCard({required this.video});
   final YouTubeVideo video;
-
   @override
   Widget build(BuildContext context) {
+    final service = Get.find<ZunoTubeService>();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => Get.to(() => ZunoTubePlayerScreen(video: video)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: AspectRatio(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Get.to(() => ZunoTubePlayerScreen(video: video)),
+          child: Column(children: [
+            ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: CachedNetworkImage(
-                      imageUrl: video.thumbnailUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) => Container(color: Colors.black12),
-                    ),
-                  ),
-                ),
-                if (video.durationText != null)
-                  Positioned(
-                    bottom: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        video.durationText!,
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+                    child: Stack(fit: StackFit.expand, children: [
+                      CachedNetworkImage(
+                          imageUrl: video.thumbnailUrl,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) =>
+                              const ColoredBox(color: kGrouped),
+                          errorWidget: (_, __, ___) => const ColoredBox(
+                              color: kGrouped,
+                              child: Icon(Icons.ondemand_video_rounded))),
+                      if (video.durationText?.isNotEmpty == true)
+                        Positioned(
+                            right: 10,
+                            bottom: 10,
+                            child: DecoratedBox(
+                              decoration: const ShapeDecoration(
+                                  shape: StadiumBorder(
+                                      side: BorderSide(color: Colors.white24)),
+                                  color: Colors.black87),
+                              child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 4),
+                                  child: Text(video.durationText!,
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600))),
+                            )),
+                    ]))),
             const SizedBox(height: 10),
-            Text(
-              video.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: kInk,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              [
-                video.channelName,
-                if (video.viewCountText != null) video.viewCountText!,
-                if (video.publishedAt != null) video.publishedAt!,
-              ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: kInk.withValues(alpha: 0.6),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(video.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: sectionFont(size: 17, color: kInk)),
+                    const SizedBox(height: 5),
+                    Text(
+                        [
+                          video.channelName,
+                          video.viewCountText,
+                          video.publishedAt
+                        ]
+                            .whereType<String>()
+                            .where((part) => part.isNotEmpty)
+                            .join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.black54, fontSize: 13)),
+                  ])),
+              const SizedBox(width: 8),
+              Obx(() {
+                final saved = service.isSaved(video.id);
+                return IconButton(
+                  tooltip:
+                      saved ? 'Remove from Watch Later' : 'Save to Watch Later',
+                  style: IconButton.styleFrom(
+                      backgroundColor: saved ? kAccent : kGrouped,
+                      foregroundColor: kInk),
+                  icon: Icon(
+                      saved
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      size: 21),
+                  onPressed: () => service.toggleSave(video),
+                );
+              }),
+            ]),
+          ]),
+        ));
   }
-}
-
-class _NavItem {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  const _NavItem(this.icon, this.activeIcon, this.label);
 }
 
 class _SwitchPill extends StatelessWidget {

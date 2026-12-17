@@ -1,4 +1,3 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -72,10 +71,11 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
           children: [
             // Title
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              padding:
+                  const EdgeInsets.fromLTRB(movieGutter, 14, movieGutter, 10),
               child: Text(
                 'Browse by Genre',
-                style: movieTitle(size: 34, color: kInk),
+                style: movieTitle(size: 34, color: movieInk),
               ),
             ),
 
@@ -109,7 +109,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                               color: movieSurface,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: kInk.withValues(alpha: 0.08),
+                                color: movieInk.withValues(alpha: 0.08),
                               ),
                             ),
                             child: Icon(
@@ -122,7 +122,7 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                           Text(
                             'Select a genre to browse',
                             style: GoogleFonts.plusJakartaSans(
-                              color: kInk.withValues(alpha: 0.55),
+                              color: movieInk.withValues(alpha: 0.55),
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -139,13 +139,14 @@ class _MovieGenreScreenState extends State<MovieGenreScreen> {
                               child: Text(
                                 'No movies found',
                                 style: GoogleFonts.plusJakartaSans(
-                                  color: kInk.withValues(alpha: 0.55),
+                                  color: movieInk.withValues(alpha: 0.55),
                                   fontSize: 15,
                                 ),
                               ),
                             )
                           : GridView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+                              padding: const EdgeInsets.fromLTRB(
+                                  movieGutter, 8, movieGutter, 90),
                               gridDelegate:
                                   const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 160,

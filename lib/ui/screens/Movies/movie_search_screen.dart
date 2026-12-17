@@ -1,4 +1,3 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -93,14 +92,16 @@ class _MovieSearchScreenState extends State<MovieSearchScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+              padding:
+                  const EdgeInsets.fromLTRB(movieGutter, 12, movieGutter, 8),
               child: Text(
                 'Search',
-                style: movieTitle(size: 26, color: kInk),
+                style: movieTitle(size: 26, color: movieInk),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              padding:
+                  const EdgeInsets.fromLTRB(movieGutter, 4, movieGutter, 14),
               child: TextField(
                 controller: _searchController,
                 onChanged: _onSearchChanged,
@@ -109,7 +110,7 @@ class _MovieSearchScreenState extends State<MovieSearchScreen> {
                 autofocus: true,
                 textInputAction: TextInputAction.search,
                 cursorColor: movieAccent,
-                style: const TextStyle(color: kInk, fontSize: 16),
+                style: const TextStyle(color: movieInk, fontSize: 16),
                 decoration: InputDecoration(
                   hintText: 'Search movies and series',
                   hintStyle: const TextStyle(color: movieMuted),

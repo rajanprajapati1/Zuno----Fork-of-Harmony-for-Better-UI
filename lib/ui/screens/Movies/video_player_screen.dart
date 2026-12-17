@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_windows/webview_windows.dart' as win_wv;
 import 'package:zuno/services/movie_stream_service.dart';
+import 'package:zuno/models/movie.dart';
+import 'package:zuno/ui/widgets/movie_player_controls.dart';
 import 'package:zuno/ui/widgets/motion.dart';
 import 'package:zuno/ui/widgets/movie_theme.dart';
 import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
@@ -17,6 +19,8 @@ import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 class VideoPlayerScreen extends StatefulWidget {
   final String title;
   final String embedUrl;
+  final String? overview;
+  final List<CastMember> cast;
   final List<StreamSource> sources;
   final int initialSourceIndex;
 
@@ -24,6 +28,8 @@ class VideoPlayerScreen extends StatefulWidget {
     super.key,
     required this.title,
     required this.embedUrl,
+    this.overview,
+    this.cast = const [],
     this.sources = const [],
     this.initialSourceIndex = 0,
   });
@@ -40,6 +46,8 @@ class VideoPlayerScreen extends StatefulWidget {
     required String title,
     required int tmdbId,
     String? imdbId,
+    String? overview,
+    List<CastMember> cast = const [],
     int initialSourceIndex = 0,
   }) {
     final sources = _resolveService().getMovieSources(tmdbId, imdbId: imdbId);
@@ -52,6 +60,8 @@ class VideoPlayerScreen extends StatefulWidget {
       key: key,
       title: title,
       embedUrl: url,
+      overview: overview,
+      cast: cast,
       sources: sources,
       initialSourceIndex: idx,
     );
@@ -65,6 +75,8 @@ class VideoPlayerScreen extends StatefulWidget {
     required int season,
     required int episode,
     String? imdbId,
+    String? overview,
+    List<CastMember> cast = const [],
     int initialSourceIndex = 0,
   }) {
     final sources = _resolveService().getTvSources(
@@ -82,6 +94,8 @@ class VideoPlayerScreen extends StatefulWidget {
       key: key,
       title: title,
       embedUrl: url,
+      overview: overview,
+      cast: cast,
       sources: sources,
       initialSourceIndex: idx,
     );
@@ -484,48 +498,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     );
   }
 
-  Widget _buildServerPill() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      child: PressScale(
-        child: TVFocusWrapper(
-          onTap: _showServerSwitcherSheet,
-          borderRadius: BorderRadius.circular(20),
-          focusColor: movieAccent,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: movieAccent.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: movieAccent.withValues(alpha: 0.65)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.dns_rounded, color: movieAccent, size: 15),
-                const SizedBox(width: 5),
-                Text(
-                  _currentSource.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: Colors.white70,
-                  size: 16,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildExternalDesktopBody() {
     return Center(
       child: SingleChildScrollView(
@@ -613,93 +585,48 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     );
   }
 
+  Future<Object?> _evaluate(String script) async {
+    if (_isWindows) return _winController?.executeScript(script);
+    return _controller?.runJavaScriptReturningResult(script);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final showExternalDesktop =
-        _isOtherDesktop || (_isWindows && _winInitFailed);
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: _isFullscreen
-          ? null
-          : AppBar(
-              backgroundColor: movieBackground,
-              elevation: 0,
-              leading: TVFocusWrapper(
-                onTap: () => Navigator.pop(context),
-                focusColor: movieAccent,
-                child: const Icon(Icons.arrow_back, color: Colors.white),
-              ),
-              title: Text(
-                widget.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              actions: [
-                if (_sources.length > 1) _buildServerPill(),
-                if (!showExternalDesktop)
-                  IconButton(
-                    tooltip: 'Reload',
-                    icon:
-                        const Icon(Icons.refresh_rounded, color: Colors.white),
-                    onPressed: _reloadPlayer,
-                  ),
-                if (_isWindows && !showExternalDesktop)
-                  IconButton(
-                    tooltip: 'Open in Browser',
-                    icon: const Icon(Icons.open_in_new_rounded,
-                        color: Colors.white),
-                    onPressed: _launchInBrowser,
-                  ),
-                if (!_isWindows && !_isOtherDesktop)
-                  TVFocusWrapper(
-                    onTap: _toggleFullscreen,
-                    focusColor: movieAccent,
-                    child: Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Icon(
-                        _isFullscreen
-                            ? Icons.fullscreen_exit
-                            : Icons.fullscreen,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 4),
-              ],
-            ),
-      body: showExternalDesktop
-          ? _buildExternalDesktopBody()
-          : Stack(
-              children: [
-                if (_isWindows && _winController != null)
-                  win_wv.Webview(_winController!)
-                else if (_controller != null)
-                  WebViewWidget(controller: _controller!),
-                if (_isLoading)
-                  Container(
-                    color: Colors.black54,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const CircularProgressIndicator(color: movieAccent),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Loading ${_currentSource.name}...',
-                            style: const TextStyle(color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+    if (_isOtherDesktop || (_isWindows && _winInitFailed)) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          foregroundColor: Colors.white,
+          backgroundColor: Colors.black,
+          title:
+              Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        body: _buildExternalDesktopBody(),
+      );
+    }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: MoviePlayerControls(
+          title: widget.title,
+          overview: widget.overview,
+          cast: widget.cast,
+          loading: _isLoading,
+          source: _currentSource,
+          onSources: _sources.length > 1 ? _showServerSwitcherSheet : null,
+          onReload: _reloadPlayer,
+          onFullscreen: _isWindows ? null : _toggleFullscreen,
+          fullscreen: _isFullscreen,
+          onOpenBrowser: _isWindows ? _launchInBrowser : null,
+          evaluate: _evaluate,
+          child: _isWindows && _winController != null
+              ? win_wv.Webview(_winController!)
+              : _controller != null
+                  ? WebViewWidget(controller: _controller!)
+                  : const SizedBox.expand(),
+        ),
+      ),
     );
   }
 }

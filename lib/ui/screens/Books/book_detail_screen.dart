@@ -30,6 +30,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _book = _service.getSaved(widget.book.id) ?? widget.book;
     _description = _book.description;
     _fetchDescription();
+    _preResolveArchive();
+  }
+
+  Future<void> _preResolveArchive() async {
+    if (!_book.id.startsWith('ia_')) return;
+    final resolved = await _service.resolveArchiveFiles(_book);
+    if (!mounted) return;
+    setState(() {
+      _book = resolved;
+    });
   }
 
   Future<void> _fetchDescription() async {
@@ -69,6 +79,21 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     }
   }
 
+  String _sourceLabel(Book book) {
+    final src = book.source.toLowerCase();
+    if (book.audioListenUrl != null && book.audioListenUrl!.isNotEmpty) {
+      return 'Free Audiobook';
+    }
+    if (src.contains('standard')) return 'Standard Ebooks';
+    if (src.contains('google')) return 'Google Free E-Book';
+    if (src.contains('doab')) return 'DOAB Open Access';
+    if (src.contains('archive') || book.id.startsWith('ia_')) {
+      return 'Internet Archive';
+    }
+    if (book.isFreeReadable) return 'Free E-Book';
+    return 'Open Library';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -79,7 +104,29 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           SliverAppBar(
             expandedHeight: 330,
             pinned: true,
-            backgroundColor: Colors.white,
+            backgroundColor: Colors.white.withValues(alpha: 0.72),
+            surfaceTintColor: Colors.transparent,
+            leading: Padding(
+              padding: const EdgeInsets.all(8),
+              child: ClipOval(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.68),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: kInk.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded, color: kInk),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             flexibleSpace: FlexibleSpaceBar(
               background: Stack(
                 fit: StackFit.expand,
@@ -155,9 +202,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     runSpacing: 8,
                     children: [
                       _MetaChip(
-                        label: _book.isFreeReadable
-                            ? 'Free E-Book'
-                            : 'Open Library',
+                        label: _sourceLabel(_book),
                         accent: _book.isFreeReadable,
                       ),
                       if (_book.publishYear != null)
@@ -202,23 +247,23 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         ),
                         icon: _downloading
                             ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    value: _progress > 0 ? _progress : null,
-                                    strokeWidth: 2,
-                                    color: kAccent,
-                                  ),
-                                )
-                              : Icon(
-                                  _book.isDownloaded
-                                      ? Icons.download_done_rounded
-                                      : Icons.download_rounded,
-                                  color: _book.isDownloaded
-                                      ? Colors.greenAccent
-                                      : kInk,
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  value: _progress > 0 ? _progress : null,
+                                  strokeWidth: 2,
+                                  color: kAccent,
                                 ),
-                        ),
+                              )
+                            : Icon(
+                                _book.isDownloaded
+                                    ? Icons.download_done_rounded
+                                    : Icons.download_rounded,
+                                color: _book.isDownloaded
+                                    ? Colors.greenAccent
+                                    : kInk,
+                              ),
+                      ),
                       const SizedBox(width: 8),
                       Obx(() {
                         final saved = _service.isSaved(_book.id);
@@ -231,8 +276,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             }
                           },
                           style: IconButton.styleFrom(
-                            backgroundColor:
-                                kInk.withValues(alpha: 0.1),
+                            backgroundColor: kInk.withValues(alpha: 0.1),
                             padding: const EdgeInsets.all(14),
                           ),
                           icon: Icon(

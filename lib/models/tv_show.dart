@@ -1,3 +1,5 @@
+import 'title_extras.dart';
+
 class TvShow {
   final int id;
   final String name;
@@ -68,6 +70,7 @@ class TvShow {
 }
 
 class TvShowDetail {
+  final TitleExtras extras;
   final TvShow show;
   final int? numberOfSeasons;
   final int? numberOfEpisodes;
@@ -80,6 +83,7 @@ class TvShowDetail {
   final String? imdbId;
 
   TvShowDetail({
+    this.extras = const TitleExtras(),
     required this.show,
     this.numberOfSeasons,
     this.numberOfEpisodes,

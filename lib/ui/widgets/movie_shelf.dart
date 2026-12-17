@@ -3,9 +3,9 @@ import 'package:zuno/ui/widgets/movie_theme.dart';
 
 enum MovieShelfFormat {
   landscape(16 / 9, 0.70, 190, 340),
-  largePoster(2 / 3, 0.43, 126, 202),
-  mediumPoster(2 / 3, 0.34, 104, 164),
-  compactPoster(2 / 3, 0.29, 88, 132);
+  largePoster(2 / 3, 0.32, 105, 184),
+  mediumPoster(2 / 3, 0.28, 96, 156),
+  compactPoster(2 / 3, 0.25, 84, 132);
 
   const MovieShelfFormat(
     this.aspectRatio,
@@ -28,6 +28,7 @@ class MovieShelf extends StatelessWidget {
     required this.itemCount,
     required this.itemBuilder,
     this.showYear = true,
+    this.gutter = movieGutter,
   });
 
   final String title;
@@ -35,6 +36,7 @@ class MovieShelf extends StatelessWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final bool showYear;
+  final double gutter;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +55,7 @@ class MovieShelf extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+              padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 4),
               child: Semantics(
                 header: true,
                 child: Text(title, style: movieSectionTitle(size: 20)),
@@ -63,9 +65,9 @@ class MovieShelf extends StatelessWidget {
               height: width / format.aspectRatio + captionHeight + 12,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+                padding: EdgeInsets.symmetric(horizontal: gutter, vertical: 4),
                 itemCount: itemCount,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
                 itemBuilder: (context, index) => SizedBox(
                   width: width,
                   child: itemBuilder(context, index),

@@ -8,12 +8,14 @@ import 'package:share_plus/share_plus.dart';
 import 'package:zuno/utils/lang_mapping.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../utils/brand.dart';
 import '../../widgets/common_dialog_widget.dart';
 import '../../widgets/cust_switch.dart';
 import '../../widgets/export_file_dialog.dart';
 import '../../widgets/backup_dialog.dart';
 import '../../widgets/restore_dialog.dart';
 import '../Library/library_controller.dart';
+import '../ModeSelection/mode_selection_screen.dart';
 import '../../widgets/snackbar.dart';
 import 'package:zuno/ui/widgets/link_piped.dart';
 import 'package:zuno/services/music_service.dart';
@@ -42,176 +44,145 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = Get.find<SettingsScreenController>();
     final prefs = controller.setBox;
-    final user =
-        Firebase.apps.isEmpty ? null : FirebaseAuth.instance.currentUser;
-    final name = user?.displayName?.trim();
-    final accountName = name != null && name.isNotEmpty ? name : 'Zuno account';
-    final accountDetail = user?.email ??
-        (prefs.get('isDemoSession') == true ? 'Demo session' : null);
+    final backupTitle = "${'backup'.tr} & ${'restore'.tr}";
+
+    void account() => _openPage(
+        context,
+        'Account',
+        (_) => [
+              const _Profile(isAccount: true, onTap: null, onManage: null),
+              _SettingsRow(
+                  icon: Icons.logout_rounded,
+                  title: 'Sign Out',
+                  trailing: null,
+                  onTap: SessionGuard.confirmLogout),
+            ]);
+
+    Future<void> modes() async {
+      final current = prefs.get('appMode',
+          defaultValue: isMovies ? 'movies' : 'music') as String;
+      final reselected = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => ModeSelectionScreen(currentMode: current),
+        ),
+      );
+      if (context.mounted && reselected == true) Navigator.pop(context);
+    }
+
+    final appSettings = _SettingsRow(
+        icon: Icons.tune_rounded,
+        title: 'App Settings',
+        onTap: () => _openPage(context, 'App Settings',
+            (page) => _buildAppSettingsItems(page, controller)));
+    final backup = _SettingsRow(
+        icon: Icons.cloud_outlined,
+        title: backupTitle,
+        onTap: () => _openPage(context, backupTitle,
+            (page) => _buildBackupItems(page, controller)));
+    final help = _SettingsRow(
+        icon: Icons.help_outline_rounded,
+        title: 'Help',
+        trailing: Icons.open_in_new_rounded,
+        onTap: () => _openLink(_repository));
+    final about = _SettingsRow(
+        icon: Icons.info_outline_rounded,
+        title: 'About Zuno',
+        keywords: 'version build update release licenses open source',
+        onTap: () => _openPage(
+            context,
+            'About Zuno',
+            (page) => [
+                  Obx(() => ListTile(
+                      leading: const Icon(Icons.apps_rounded),
+                      title: const Text('Zuno'),
+                      subtitle: Text(controller.versionLabel))),
+                  _SettingsRow(
+                      icon: Icons.system_update_rounded,
+                      title: 'Latest release',
+                      trailing: Icons.open_in_new_rounded,
+                      onTap: () => _openLink('$_repository/releases/latest')),
+                  _SettingsRow(
+                      icon: Icons.description_outlined,
+                      title: 'Open-source licenses',
+                      onTap: () => showLicensePage(
+                          context: page,
+                          applicationName: 'Zuno',
+                          applicationVersion: controller.currentVersion)),
+                ]));
+
+    void search() => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => _SettingsSearch(items: [
+              _SettingsRow(
+                  icon: Icons.person_outline,
+                  title: 'Manage Account',
+                  keywords: 'profile email sign out logout',
+                  onTap: account),
+              _SettingsRow(
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'Switch mode',
+                  keywords: 'music movies tv books podcasts zunotube',
+                  onTap: modes),
+              appSettings,
+              ..._buildAppSettingsItems(context, controller),
+              backup,
+              help,
+              about,
+            ])));
 
     return _SettingsPage(
-      title: 'settings'.tr,
-      buildItems: (context) {
-        void openAccount() => _openPage(
-            context,
-            'Account',
-            (_) => [
-                  ListTile(
-                    leading: const Icon(Icons.person_outline_rounded),
-                    title: Text(accountName),
-                    subtitle:
-                        accountDetail == null ? null : Text(accountDetail),
-                  ),
-                ]);
-
-        final currentMode = isMovies
-            ? 'movies'
-            : (prefs.get('appMode')?.toString() == 'books' ? 'books' : 'music');
-
-        void selectMode(String mode) {
-          if (currentMode == mode) {
-            Navigator.of(context).pop();
-            return;
-          }
-          prefs.put('appMode', mode);
-          Get.offAllNamed('/');
-        }
-
-        final backupTitle = "${'backup'.tr} & ${'restore'.tr}";
-        return [
-          const SizedBox(height: 12),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _SettingsShortcut(
-                      label: 'Profile',
-                      onPressed: openAccount,
-                    ),
-                  ),
-                  Expanded(
-                    child: _SettingsShortcut(
-                      label: 'Music',
-                      image: 'assets/onboarding/music.jpg',
-                      selected:
-                          currentMode != 'movies' && currentMode != 'books',
-                      onPressed: () => selectMode('music'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _SettingsShortcut(
-                      label: 'Movies & TV',
-                      image: 'assets/onboarding/movies.jpg',
-                      selected: currentMode == 'movies',
-                      onPressed: () => selectMode('movies'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _SettingsShortcut(
-                      label: 'Books',
-                      icon: Icons.menu_book_rounded,
-                      selected: currentMode == 'books',
-                      onPressed: () => selectMode('books'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _SettingsShortcut(
-                      label: 'Podcasts',
-                      icon: Icons.podcasts_rounded,
-                      selected: currentMode == 'podcasts',
-                      onPressed: () => selectMode('podcasts'),
-                    ),
-                  ),
-                  Expanded(
-                    child: _SettingsShortcut(
-                      label: 'ZunoTube',
-                      icon: Icons.play_circle_filled_rounded,
-                      selected: currentMode == 'zunotube',
-                      onPressed: () => selectMode('zunotube'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 26),
-          Center(
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF303234),
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 44),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(22),
-                ),
-              ),
-              onPressed: openAccount,
-              child: const Text('Manage Account'),
-            ),
-          ),
-          const SizedBox(height: 36),
-          Obx(() => _SettingsGroup(
-                children: [
-                  _SettingsRow(
-                    title: 'App Settings',
-                    onTap: () => _openPage(
-                      context,
-                      'App Settings',
-                      (context) => _buildAppSettingsItems(context, controller),
-                    ),
-                  ),
-                  _SettingsRow(title: 'Account', onTap: openAccount),
-                  _SettingsRow(
-                    title: backupTitle,
-                    onTap: () => _openPage(
-                      context,
-                      backupTitle,
-                      (context) => _buildBackupItems(context, controller),
-                    ),
-                  ),
-                  _SettingsRow(
-                    title: 'Open-source licenses',
-                    onTap: () => showLicensePage(
-                      context: context,
-                      applicationName: 'Zuno',
-                    ),
-                  ),
-                  if (controller.isNewVersionAvailable.value)
-                    _SettingsRow(
-                      title: 'newVersionAvailable'.tr,
-                      trailing: Icons.open_in_new_rounded,
-                      onTap: () => _openLink('$_repository/releases/latest'),
-                    ),
-                  _SettingsRow(
-                    title: 'Help',
+      title: 'My Zuno',
+      actions: [
+        IconButton(
+            tooltip: 'Search settings',
+            icon: const Icon(Icons.search_rounded),
+            onPressed: search),
+        PopupMenuButton<String>(
+          tooltip: 'Menu',
+          icon: const Icon(Icons.menu_rounded),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          onSelected: (value) {
+            if (value == 'mode') modes();
+            if (value == 'logout') SessionGuard.confirmLogout();
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'mode', child: Text('Switch mode')),
+            PopupMenuItem(value: 'logout', child: Text('Sign Out')),
+          ],
+        ),
+      ],
+      buildItems: (context) => [
+        _Profile(isAccount: false, onTap: modes, onManage: account),
+        const SizedBox(height: 22),
+        _SettingsGroup(children: [appSettings, backup]),
+        const SizedBox(height: 14),
+        Obx(() => _SettingsGroup(children: [
+              if (controller.isNewVersionAvailable.value)
+                _SettingsRow(
+                    icon: Icons.system_update_rounded,
+                    title: 'newVersionAvailable'.tr,
                     trailing: Icons.open_in_new_rounded,
-                    onTap: () => _openLink(_repository),
-                  ),
-                  _SettingsRow(
-                    title: 'Sign Out',
-                    trailing: null,
-                    onTap: SessionGuard.confirmLogout,
-                  ),
-                ],
-              )),
-          const SizedBox(height: 16),
-          Text(
-            'Version ${controller.currentVersion}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ];
-      },
+                    onTap: () => _openLink('$_repository/releases/latest')),
+              help,
+              about,
+            ])),
+        const SizedBox(height: 20),
+        Center(
+            child: Obx(() => Text(controller.versionLabel,
+                style:
+                    const TextStyle(fontSize: 12, color: Color(0xFF73737B))))),
+      ],
     );
   }
 
-  List<Widget> _buildAppSettingsItems(
+  List<_SettingsRow> _buildAppSettingsItems(
       BuildContext context, SettingsScreenController controller) {
     final isDesktop = GetPlatform.isDesktop;
     return [
       _SettingsRow(
+        icon: Icons.headphones_rounded,
+        keywords:
+            'audio quality streaming volume silence equalizer autoplay cache',
         title: 'music&Playback'.tr,
         onTap: () => _openPage(
           context,
@@ -220,6 +191,8 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       _SettingsRow(
+        icon: Icons.library_music_outlined,
+        keywords: 'discover piped home image',
         title: 'content'.tr,
         onTap: () => _openPage(
           context,
@@ -228,6 +201,8 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       _SettingsRow(
+        icon: Icons.download_rounded,
+        keywords: 'storage offline folder export format',
         title: 'download'.tr,
         onTap: () => _openPage(
           context,
@@ -236,6 +211,8 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       _SettingsRow(
+        icon: Icons.palette_outlined,
+        keywords: 'language theme dark light animations player navigation',
         title: 'Appearance',
         onTap: () => _openPage(
           context,
@@ -244,6 +221,8 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       _SettingsRow(
+        icon: Icons.ios_share_rounded,
+        keywords: 'share',
         title: 'Share this app',
         trailing: Icons.ios_share_rounded,
         onTap: () => Share.share('Check out Zuno: $_repository'),
@@ -636,106 +615,216 @@ class SettingsScreen extends StatelessWidget {
 }
 
 class _SettingsPage extends StatelessWidget {
-  const _SettingsPage({required this.title, required this.buildItems});
+  const _SettingsPage(
+      {required this.title, required this.buildItems, this.actions = const []});
+  final List<Widget> actions;
 
   final String title;
   final List<Widget> Function(BuildContext) buildItems;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      backgroundColor: theme.cardColor,
-      appBar: AppBar(
-        backgroundColor: theme.cardColor,
-        surfaceTintColor: Colors.transparent,
-        systemOverlayStyle: theme.appBarTheme.systemOverlayStyle,
-        leading: IconButton(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          icon: const Icon(Icons.chevron_left_rounded, size: 26),
-          onPressed: () => Navigator.of(context).maybePop(),
+    final base = Theme.of(context);
+    final theme =
+        base.brightness == Brightness.light ? base : ThemeData.light();
+    const background = Color(0xFFF6F6F8);
+    return Theme(
+        data: theme.copyWith(
+          scaffoldBackgroundColor: background,
+          cardColor: Colors.white,
+          colorScheme: theme.colorScheme
+              .copyWith(surface: Colors.white, onSurface: kInk),
+          listTileTheme: const ListTileThemeData(
+              iconColor: kInk,
+              textColor: kInk,
+              titleTextStyle: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w500, color: kInk),
+              subtitleTextStyle:
+                  TextStyle(fontSize: 13, color: Color(0xFF666670))),
+          dividerColor: const Color(0x12000000),
         ),
-        centerTitle: true,
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580),
-            child: Builder(
-              builder: (context) => ListView(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-                children: buildItems(context),
+        child: Scaffold(
+          backgroundColor: background,
+          appBar: AppBar(
+            backgroundColor: background,
+            foregroundColor: kInk,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            actions: actions,
+            titleSpacing: 0,
+            surfaceTintColor: Colors.transparent,
+            systemOverlayStyle: SystemUiOverlayStyle.dark,
+            leading: IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: const Icon(Icons.chevron_left_rounded, size: 26),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            centerTitle: actions.isEmpty,
+            title: Text(
+              title,
+              style: TextStyle(
+                  fontSize: actions.isEmpty ? 18 : 23,
+                  fontWeight: FontWeight.w600,
+                  color: kInk,
+                  letterSpacing: -.45),
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 580),
+                child: Builder(
+                  builder: (context) => ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    children: buildItems(context),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        ));
+  }
+}
+
+class _Profile extends StatelessWidget {
+  const _Profile(
+      {required this.isAccount, required this.onTap, required this.onManage});
+  final bool isAccount;
+  final VoidCallback? onTap, onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final demo =
+        Get.find<SettingsScreenController>().setBox.get('isDemoSession') ==
+            true;
+    final auth = demo || Firebase.apps.isEmpty ? null : FirebaseAuth.instance;
+    return StreamBuilder<User?>(
+      stream: auth?.userChanges(),
+      initialData: auth?.currentUser,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        final name = user?.displayName?.trim();
+        final label = name?.isNotEmpty == true
+            ? name!
+            : user?.email?.split('@').first ??
+                (isAccount ? 'Zuno account' : 'Profile');
+        final photo = user?.photoURL;
+        const fallback = Center(
+            child: Icon(Icons.headphones_rounded, size: 52, color: kInk));
+        return Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: Column(children: [
+            Semantics(
+                button: !isAccount,
+                hint: isAccount ? null : 'Switch mode',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: onTap,
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      child: Column(children: [
+                        ClipRRect(
+                            borderRadius: BorderRadius.circular(19),
+                            child: Container(
+                                width: 86,
+                                height: 86,
+                                color: kAccent,
+                                child: photo == null || photo.isEmpty
+                                    ? fallback
+                                    : Image.network(photo,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 240,
+                                        errorBuilder: (_, __, ___) =>
+                                            fallback))),
+                        const SizedBox(height: 10),
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                  child: Text(label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          color: kInk,
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: -.4))),
+                              if (!isAccount)
+                                const Icon(Icons.expand_more_rounded,
+                                    size: 22, color: kInk),
+                            ]),
+                      ])),
+                )),
+            if (isAccount) ...[
+              if (demo || user?.email != null)
+                Text(demo ? 'Demo session' : user!.email!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Color(0xFF606069), fontSize: 14)),
+              const SizedBox(height: 14),
+            ] else
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                    foregroundColor: kInk,
+                    backgroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: const StadiumBorder(
+                        side: BorderSide(color: Color(0xFFE2E2E6)))),
+                onPressed: onManage,
+                icon: const Icon(Icons.manage_accounts_outlined, size: 19),
+                label: const Text('Manage Account',
+                    style: TextStyle(fontWeight: FontWeight.w500)),
+              ),
+          ]),
+        );
+      },
     );
   }
 }
 
-class _SettingsShortcut extends StatelessWidget {
-  const _SettingsShortcut({
-    required this.label,
-    required this.onPressed,
-    this.image,
-    this.icon = Icons.person_outline_rounded,
-    this.selected = false,
-  });
+class _SettingsSearch extends StatefulWidget {
+  const _SettingsSearch({required this.items});
+  final List<_SettingsRow> items;
 
-  final String label;
-  final VoidCallback onPressed;
-  final String? image;
-  final IconData icon;
-  final bool selected;
+  @override
+  State<_SettingsSearch> createState() => _SettingsSearchState();
+}
+
+class _SettingsSearchState extends State<_SettingsSearch> {
+  String query = '';
 
   @override
   Widget build(BuildContext context) {
-    final asset = image;
-    return Semantics(
-      selected: asset == null ? null : selected,
-      child: TextButton(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          foregroundColor: Theme.of(context).colorScheme.onSurface,
-          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+    final matches = widget.items
+        .where((row) =>
+            '${row.title} ${row.keywords}'.toLowerCase().contains(query))
+        .toList();
+    return _SettingsPage(
+        title: 'Search settings',
+        buildItems: (_) => [
+              TextField(
+                autofocus: true,
+                decoration: InputDecoration(
+                    hintText: 'Search settings',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none)),
+                onChanged: (value) =>
+                    setState(() => query = value.trim().toLowerCase()),
               ),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected
-                      ? Theme.of(context).colorScheme.primary
-                      : Colors.transparent,
-                  width: 1.5,
-                ),
-              ),
-              child: CircleAvatar(
-                radius: 35,
-                backgroundColor: const Color(0xFF33434A),
-                foregroundImage: asset == null ? null : AssetImage(asset),
-                foregroundColor: Colors.white,
-                child: asset == null ? Icon(icon, size: 30) : null,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(label, textAlign: TextAlign.center),
-          ],
-        ),
-      ),
-    );
+              const SizedBox(height: 16),
+              if (matches.isNotEmpty)
+                _SettingsGroup(children: matches)
+              else
+                const Center(child: Text('No matching settings')),
+            ]);
   }
 }
 
@@ -764,24 +853,34 @@ class _SettingsGroup extends StatelessWidget {
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.title,
+    required this.icon,
+    this.keywords = '',
     required this.onTap,
     this.trailing = Icons.chevron_right_rounded,
   });
 
   final String title;
+  final String keywords;
+  final IconData icon;
   final VoidCallback onTap;
   final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      minTileHeight: 62,
+      minTileHeight: 58,
+      leading: Icon(icon, size: 22, color: kInk),
+      horizontalTitleGap: 12,
+      minLeadingWidth: 22,
       contentPadding: const EdgeInsets.symmetric(horizontal: 18),
       title: Text(
         title,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+            fontSize: 16, fontWeight: FontWeight.w500, color: kInk),
       ),
-      trailing: trailing == null ? null : Icon(trailing, size: 20),
+      trailing: trailing == null
+          ? null
+          : Icon(trailing, size: 20, color: const Color(0xFF85858C)),
       onTap: onTap,
     );
   }

@@ -1,4 +1,3 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:zuno/models/movie.dart';
@@ -100,10 +99,10 @@ class MovieCard extends StatelessWidget {
                         if (rank case final position?)
                           Positioned(
                             left: 7,
-                            bottom: 7,
+                            top: 7,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                color: movieAccent,
+                                color: Colors.black54,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Padding(
@@ -117,7 +116,7 @@ class MovieCard extends StatelessWidget {
                                   style: const TextStyle(
                                     color: movieInk,
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 13,
+                                    fontSize: 19,
                                   ),
                                 ),
                               ),
@@ -161,7 +160,7 @@ class MovieCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: kInk,
+                    color: movieInk,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),

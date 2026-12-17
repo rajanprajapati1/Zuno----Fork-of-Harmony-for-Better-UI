@@ -1,21 +1,14 @@
-import 'package:zuno/ui/utils/brand.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zuno/models/movie.dart';
 import 'package:zuno/models/tv_show.dart';
 import 'package:zuno/services/movie_stream_service.dart';
 import 'package:zuno/services/tmdb_service.dart';
 import 'package:zuno/ui/screens/Movies/video_player_screen.dart';
-import 'package:zuno/ui/widgets/motion.dart';
-import 'package:zuno/ui/widgets/movie_card.dart';
 import 'package:zuno/ui/widgets/movie_detail_actions.dart';
 import 'package:zuno/ui/widgets/movie_detail_backdrop.dart';
 import 'package:zuno/ui/widgets/movie_detail_sections.dart';
 import 'package:zuno/ui/widgets/movie_theme.dart';
-import 'package:zuno/ui/widgets/movie_shelf.dart';
-import 'package:zuno/ui/widgets/tv_focus_wrapper.dart';
 
 class TvShowDetailScreen extends StatefulWidget {
   final int tvId;
@@ -66,17 +59,21 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
   }
 
   Future<void> _loadEpisodes(int seasonNumber) async {
-    setState(() => _isLoadingEpisodes = true);
+    setState(() {
+      _isLoadingEpisodes = true;
+      _episodes = [];
+    });
     try {
       final episodes =
           await _tmdbService.getSeasonEpisodes(widget.tvId, seasonNumber);
-      if (!mounted) return;
+      if (!mounted || seasonNumber != _selectedSeason) return;
       setState(() {
         _episodes = episodes;
         _isLoadingEpisodes = false;
       });
     } catch (e) {
-      if (mounted) setState(() => _isLoadingEpisodes = false);
+      if (mounted && seasonNumber == _selectedSeason)
+        setState(() => _isLoadingEpisodes = false);
     }
   }
 
@@ -92,7 +89,7 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
               ? const Center(
                   child: Text(
                     'Failed to load',
-                    style: TextStyle(color: kInk),
+                    style: TextStyle(color: movieInk),
                   ),
                 )
               : _buildContent(context),
@@ -101,7 +98,6 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
 
   Widget _buildContent(BuildContext context) {
     final detail = _detail!;
-    final show = detail.show;
     final previewEp = _episodes.isNotEmpty ? _episodes.first : null;
     final sources = _streamService.getTvSources(
       widget.tvId,
@@ -110,374 +106,129 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
       imdbId: detail.imdbId,
     );
 
-    final trailers = detail.trailers
-        .whereType<MovieTrailer>()
-        .where((trailer) => trailer.site == 'YouTube')
-        .take(3)
-        .toList();
-
-    return CustomScrollView(
-      slivers: [
-        MovieDetailBackdrop(
-          backdropUrl: show.backdropUrl,
-          posterUrl: show.posterUrl,
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 8),
-                Semantics(
-                  header: true,
-                  child: Text(show.name, style: movieTitle(size: 28)),
-                ),
-                const SizedBox(height: 8),
-                // Meta
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (show.voteAverage > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: moviePanel,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.star_rounded,
-                                color: movieAccent, size: 14),
-                            const SizedBox(width: 3),
-                            Text(
-                              show.ratingText,
-                              style: const TextStyle(
-                                color: kInk,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (show.year.isNotEmpty)
-                      Text(
-                        show.year,
-                        style: TextStyle(color: Colors.grey[400], fontSize: 14),
-                      ),
-                    if (detail.numberOfSeasons != null)
-                      Text(
-                        '${detail.numberOfSeasons} Season${detail.numberOfSeasons! > 1 ? 's' : ''}',
-                        style: TextStyle(color: Colors.grey[400], fontSize: 14),
-                      ),
-                  ],
-                ).appear(index: 2),
-                const SizedBox(height: 12),
-
-                // Genres
-                if (detail.genres.isNotEmpty)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: detail.genres.map((g) {
-                      final genre = g as Genre;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: movieSurface,
-                          border: Border.all(
-                              color: kInk.withValues(alpha: 0.12)),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          genre.name,
-                          style: const TextStyle(
-                              color: kInk, fontSize: 12),
-                        ),
-                      );
-                    }).toList(),
-                  ).appear(index: 3),
-                const SizedBox(height: 18),
-
-                Obx(() => MovieDetailActions(
-                      saved: _streamService.isInWatchlist(show.id, isTv: true),
-                      tagline: detail.tagline,
-                      overview: show.overview,
-                      onSave: () => _toggleWatchlist(show),
-                      onPlay: _episodes.isEmpty
-                          ? null
-                          : () => _playEpisode(_episodes.first),
-                    )).appear(index: 4),
-                const SizedBox(height: 20),
-                MovieDetailSections(
-                  sections: {
-                    'Episodes': Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (detail.seasons.length > 1) ...[
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: movieSurface,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: movieOutline),
-                            ),
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 14),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<int>(
-                                  isExpanded: true,
-                                  value: _selectedSeason,
-                                  dropdownColor: moviePanel,
-                                  iconEnabledColor: movieAccent,
-                                  style: const TextStyle(
-                                    color: kInk,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                  items: [
-                                    for (final season in detail.seasons)
-                                      DropdownMenuItem(
-                                        value: season.seasonNumber,
-                                        child: Text(
-                                          'Season ${season.seasonNumber}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: (season) {
-                                    if (season == null ||
-                                        season == _selectedSeason) return;
-                                    setState(() => _selectedSeason = season);
-                                    _loadEpisodes(season);
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        if (_isLoadingEpisodes)
-                          const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(20),
-                              child:
-                                  CircularProgressIndicator(color: movieAccent),
-                            ),
-                          )
-                        else if (_episodes.isEmpty)
-                          const Text('No episodes available',
-                              style: TextStyle(color: movieMuted))
-                        else
-                          ..._episodes.map((ep) => _buildEpisodeCard(ep)),
-                      ],
-                    ),
-                    if (detail.similar.isNotEmpty)
-                      'Related': MovieShelf(
-                        title: 'Similar Series',
-                        format: MovieShelfFormat.compactPoster,
-                        itemCount: detail.similar.length,
-                        itemBuilder: (context, index) => MovieCard.series(
-                          show: detail.similar[index],
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => TvShowDetailScreen(
-                                  tvId: detail.similar[index].id),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (trailers.isNotEmpty)
-                      'Trailers': Column(
-                        children: [
-                          for (final trailer in trailers)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.smart_display_outlined,
-                                  color: movieAccent),
-                              title: Text(trailer.name,
-                                  style: const TextStyle(color: kInk)),
-                              onTap: () async {
-                                final uri = Uri.parse(trailer.youtubeUrl);
-                                if (await canLaunchUrl(uri)) {
-                                  await launchUrl(uri,
-                                      mode: LaunchMode.externalApplication);
-                                }
-                              },
-                            ),
-                        ],
-                      ),
-                    if (detail.cast.isNotEmpty)
-                      'Cast': SizedBox(
-                        height: 120,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: detail.cast.length,
-                          itemBuilder: (context, index) {
-                            final actor = detail.cast[index] as CastMember;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: SizedBox(
-                                width: 80,
-                                child: Column(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 30,
-                                      backgroundColor: movieSurface,
-                                      backgroundImage:
-                                          actor.profileUrl.isNotEmpty
-                                              ? CachedNetworkImageProvider(
-                                                  actor.profileUrl)
-                                              : null,
-                                      child: actor.profileUrl.isEmpty
-                                          ? const Icon(Icons.person,
-                                              color: Colors.black54)
-                                          : null,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      actor.name,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          color: Colors.white, fontSize: 10),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
+    final item = detail.show;
+    final title = item.name;
+    final genres =
+        detail.genres.whereType<Genre>().map((genre) => genre.name).toList();
+    final id = detail.imdbId;
+    final description = item.overview ?? detail.tagline ?? '';
+    return MovieDetailPage(
+      title: title,
+      extras: detail.extras,
+      poster: item.posterUrl,
+      backdrop: item.backdropUrl,
+      shareUrl: id != null && id.startsWith('tt')
+          ? 'https://www.imdb.com/title/$id/'
+          : 'https://www.themoviedb.org/tv/${item.id}',
+      subtitle: ['TV Show', ...genres.take(2)].join(' · '),
+      summary: previewEp == null
+          ? description
+          : 'S${previewEp.seasonNumber}, E${previewEp.episodeNumber} · ${previewEp.name ?? ""}  ${previewEp.overview ?? description}',
+      facts: [
+        if (item.year.isNotEmpty) item.year,
+        if (previewEp != null && previewEp.runtimeText.isNotEmpty)
+          previewEp.runtimeText,
+        if (item.voteAverage > 0) '★ ${item.ratingText}',
+        if (detail.extras.rating?.isNotEmpty == true) detail.extras.rating!
+      ].join(' · '),
+      actions: Obx(() => MovieDetailActions(
+          saved: _streamService.isInWatchlist(item.id, isTv: true),
+          onSave: () => _toggleWatchlist(item),
+          onPlay: previewEp == null ? null : () => _playEpisode(previewEp))),
+      sections: MovieDetailSections(
+        title: title,
+        description: description,
+        genres: genres.join(', '),
+        extras: detail.extras,
+        info: {
+          'Released': item.year,
+          if (detail.numberOfSeasons != null)
+            'Seasons': '${detail.numberOfSeasons}',
+          if (detail.numberOfEpisodes != null)
+            'Episodes': '${detail.numberOfEpisodes}'
+        },
+        videos: detail.trailers.whereType<MovieTrailer>().toList(),
+        cast: detail.cast.whereType<CastMember>().toList(),
+        sources: sources,
+        selected: _selectedSourceIndex,
+        onSelect: (index) => setState(() => _selectedSourceIndex = index),
+        episodes: _isLoadingEpisodes
+            ? const Center(child: CircularProgressIndicator())
+            : detail.seasons.isEmpty && _episodes.isEmpty
+                ? null
+                : DetailRail(
+                    title: 'Season $_selectedSeason',
+                    width:
+                        MediaQuery.sizeOf(context).width.clamp(300, 540) * .62,
+                    height:
+                        MediaQuery.sizeOf(context).width.clamp(300, 540) * .43,
+                    onTitle: detail.seasons.length < 2
+                        ? null
+                        : () async {
+                            final next = await showModalBottomSheet<int>(
+                                context: context,
+                                backgroundColor: movieSurface,
+                                builder: (sheet) => SafeArea(
+                                        child: ListView(
+                                            shrinkWrap: true,
+                                            children: [
+                                          for (final season in detail.seasons)
+                                            ListTile(
+                                                title: Text(
+                                                    season.name ??
+                                                        'Season ${season.seasonNumber}',
+                                                    style: const TextStyle(
+                                                        color: Colors.white)),
+                                                trailing: season.seasonNumber ==
+                                                        _selectedSeason
+                                                    ? const Icon(Icons.check,
+                                                        color: movieAccent)
+                                                    : null,
+                                                onTap: () => Navigator.pop(
+                                                    sheet,
+                                                    season.seasonNumber)),
+                                        ])));
+                            if (!mounted ||
+                                next == null ||
+                                next == _selectedSeason) return;
+                            _selectedSeason = next;
+                            _loadEpisodes(next);
                           },
-                        ),
-                      ),
-                    if (sources.isNotEmpty)
-                      'Sources': MovieSourcePicker(
-                        sources: sources,
-                        selectedIndex: _selectedSourceIndex,
-                        onSelected: (index) =>
-                            setState(() => _selectedSourceIndex = index),
-                      ),
-                  },
-                ),
-                const SizedBox(height: 40),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEpisodeCard(Episode episode) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: PressScale(
-        child: TVFocusWrapper(
-          onTap: () => _playEpisode(episode),
-          borderRadius: BorderRadius.circular(10),
-          focusColor: movieAccent,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: movieOutline)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Episode thumbnail
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 112,
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          const ColoredBox(color: movieSurface),
-                          if (episode.stillUrl.isNotEmpty)
-                            CachedNetworkImage(
-                              imageUrl: episode.stillUrl,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) =>
-                                  const ColoredBox(color: movieSurface),
-                            ),
-                          const Align(
-                            alignment: AlignmentDirectional.bottomStart,
-                            child: Padding(
-                              padding: EdgeInsets.all(6),
-                              child: CircleAvatar(
-                                radius: 12,
-                                backgroundColor: Colors.black54,
-                                foregroundColor: Colors.white,
-                                child: Icon(Icons.play_arrow_rounded, size: 16),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Episode info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'E${episode.episodeNumber}. ${episode.name ?? ''}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: kInk,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                      if (episode.runtimeText.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            episode.runtimeText,
-                            style: TextStyle(
-                                color: Colors.grey[500], fontSize: 12),
-                          ),
-                        ),
-                      if (episode.overview != null &&
-                          episode.overview!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            episode.overview!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.grey[400],
-                              fontSize: 12,
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // Play icon
-                const Padding(
-                  padding: EdgeInsets.only(left: 8, top: 20),
-                  child: Icon(Icons.play_circle, color: movieAccent, size: 28),
-                ),
-              ],
-            ),
-          ),
-        ),
+                    count: _episodes.isEmpty ? 1 : _episodes.length,
+                    item: (i) {
+                      if (_episodes.isEmpty)
+                        return TextButton(
+                            onPressed: () => _loadEpisodes(_selectedSeason),
+                            child: const Text('Retry loading episodes'));
+                      final ep = _episodes[i];
+                      return DetailTile(
+                          url: ep.stillUrl.isEmpty
+                              ? item.backdropUrl
+                              : ep.stillUrl,
+                          title: '${ep.episodeNumber}. ${ep.name ?? "Episode"}',
+                          subtitle:
+                              ep.runtimeText.isEmpty ? 'Play' : ep.runtimeText,
+                          onTap: () => _playEpisode(ep));
+                    }),
+        related: detail.similar.isEmpty
+            ? null
+            : DetailRail(
+                title: 'Related',
+                width: 100,
+                height: 150,
+                count: detail.similar.length,
+                item: (i) {
+                  final other = detail.similar[i];
+                  return DetailTile(
+                      url: other.posterUrl,
+                      title: other.name,
+                      poster: true,
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  TvShowDetailScreen(tvId: other.id))));
+                }),
       ),
     );
   }
@@ -518,6 +269,8 @@ class _TvShowDetailScreenState extends State<TvShowDetailScreen> {
           season: episode.seasonNumber,
           episode: episode.episodeNumber,
           imdbId: detail.imdbId,
+          overview: episode.overview ?? show.overview,
+          cast: detail.cast.whereType<CastMember>().toList(),
           initialSourceIndex: _selectedSourceIndex,
         ),
       ),

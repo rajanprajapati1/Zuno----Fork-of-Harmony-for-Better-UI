@@ -1,3 +1,5 @@
+import 'title_extras.dart';
+
 class Movie {
   final int id;
   final String title;
@@ -68,6 +70,7 @@ class Movie {
 }
 
 class MovieDetail {
+  final TitleExtras extras;
   final Movie movie;
   final int? runtime;
   final List<Genre> genres;
@@ -78,6 +81,7 @@ class MovieDetail {
   final String? imdbId;
 
   MovieDetail({
+    this.extras = const TitleExtras(),
     required this.movie,
     this.runtime,
     this.genres = const [],

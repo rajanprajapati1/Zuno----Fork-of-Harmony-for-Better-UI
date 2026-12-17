@@ -8,6 +8,7 @@ import 'package:zuno/services/permission_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../utils/update_check_flag_file.dart';
@@ -56,13 +57,35 @@ class SettingsScreenController extends GetxController {
   final keepScreenAwake = false.obs;
   final restorePlaybackSession = false.obs;
   final cacheHomeScreenData = true.obs;
-  final currentVersion = "V1.0.0";
+  final _package = Rxn<PackageInfo>();
+  late final Future<bool> updateAvailable;
+  String get currentVersion =>
+      _package.value == null ? '' : 'V${_package.value!.version}';
+  String get versionLabel {
+    final package = _package.value;
+    if (package == null) return '';
+    final build = package.buildNumber;
+    return 'Version ${package.version}${build.isEmpty ? "" : " ($build)"}';
+  }
+
+  Future<bool> _loadVersion() async {
+    try {
+      _package.value = await PackageInfo.fromPlatform();
+    } on Exception {
+      // Package metadata can be unavailable on unsupported platforms.
+      return false;
+    }
+    if (!updateCheckFlag) return false;
+    final available = await newVersionCheck(currentVersion);
+    isNewVersionAvailable.value = available;
+    return available;
+  }
 
   @override
   void onInit() {
     _downloadSettingsReady = _initDownloadSettings();
     _setInitValue();
-    if (updateCheckFlag) _checkNewVersion();
+    updateAvailable = _loadVersion();
     super.onInit();
   }
 
@@ -80,11 +103,6 @@ class SettingsScreenController extends GetxController {
       downloadLocationPath.value == _inAppDownloadPath;
   String get supportDirPath => _supportDir;
   String get _inAppDownloadPath => p.join(_supportDir, 'Music');
-
-  _checkNewVersion() {
-    newVersionCheck(currentVersion)
-        .then((value) => isNewVersionAvailable.value = value);
-  }
 
   Future<void> _initDownloadSettings() async {
     askDownloadLocation.value = setBox.get('askDownloadLocation') ?? true;

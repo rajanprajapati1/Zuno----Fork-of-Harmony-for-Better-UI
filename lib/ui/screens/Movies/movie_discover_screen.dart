@@ -1,4 +1,3 @@
-import 'package:zuno/ui/utils/brand.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -75,9 +74,9 @@ class MovieDiscoverScreen extends StatelessWidget {
               topInset: topInset,
             )
           else
-            SizedBox(height: topInset),
+            SizedBox(height: topInset + movieHeaderHeight),
 
-          const SizedBox(height: 16),
+          if (!isHome) const SizedBox(height: 16),
 
           if (!isHome && controller.genres.isNotEmpty)
             MovieGenreTiles(
@@ -93,28 +92,27 @@ class MovieDiscoverScreen extends StatelessWidget {
           if (selectedGenreId != null)
             _buildGenreResults(context, controller)
           else ...[
-            // Featured
-            _buildMovieRow(
-              context,
-              title: 'Featured',
-              movies: controller.trendingMovies,
-              rowIndex: 2,
-            ),
-
             // Continue Watching
             if (streamService.continueWatching.isNotEmpty)
               _buildContinueWatchingRow(context, streamService)
                   .appear(index: 3),
 
-            if (controller.trendingMovies.length >= 3)
+            if (controller.trendingMovies.isNotEmpty)
               _buildMovieRow(
                 context,
-                title: 'Top 10 Movies Today',
+                title: 'Trending movies',
                 format: MovieShelfFormat.largePoster,
                 movies: controller.trendingMovies.take(10).toList(),
                 showRank: true,
                 rowIndex: 4,
               ),
+
+            _buildMovieRow(
+              context,
+              title: 'New releases',
+              movies: controller.nowPlayingMovies,
+              rowIndex: 2,
+            ),
 
             // Bollywood & Hindi
             _buildMovieRow(
@@ -132,15 +130,6 @@ class MovieDiscoverScreen extends StatelessWidget {
               format: MovieShelfFormat.compactPoster,
               movies: controller.popularMovies,
               rowIndex: 5,
-            ),
-
-            // Now Playing
-            _buildMovieRow(
-              context,
-              title: 'Now Playing',
-              format: MovieShelfFormat.landscape,
-              movies: controller.nowPlayingMovies,
-              rowIndex: 6,
             ),
 
             // Top Rated
@@ -177,10 +166,10 @@ class MovieDiscoverScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(movieGutter, 8, movieGutter, 12),
           child: Text(
             selectedGenre?.name ?? 'Movies',
-            style: movieSectionTitle(size: 22, color: kInk),
+            style: movieSectionTitle(size: 22, color: movieInk),
           ),
         ),
         if (controller.isLoadingGenre.isTrue)
@@ -197,7 +186,7 @@ class MovieDiscoverScreen extends StatelessWidget {
               child: Text(
                 'No movies found for this genre',
                 style: GoogleFonts.plusJakartaSans(
-                  color: kInk.withValues(alpha: 0.55),
+                  color: movieInk.withValues(alpha: 0.55),
                   fontSize: 14,
                 ),
               ),
@@ -207,7 +196,7 @@ class MovieDiscoverScreen extends StatelessWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: movieGutter),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 165,
               childAspectRatio: 0.55,
@@ -258,7 +247,7 @@ class MovieDiscoverScreen extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(movieTileRadius),
                           border: Border.all(
-                            color: kInk.withValues(alpha: 0.08),
+                            color: movieInk.withValues(alpha: 0.08),
                           ),
                         ),
                         child: ClipRRect(
@@ -275,7 +264,7 @@ class MovieDiscoverScreen extends StatelessWidget {
                               : Container(
                                   color: movieSurface,
                                   child: const Icon(Icons.play_circle_outline,
-                                      color: Colors.black26, size: 40),
+                                      color: Colors.white38, size: 40),
                                 ),
                         ),
                       ),
@@ -365,7 +354,7 @@ class MovieDiscoverScreen extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    color: kInk,
+                    color: movieInk,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),

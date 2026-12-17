@@ -88,6 +88,8 @@ class ZunoAppDrawer extends StatelessWidget {
                 for (final (mode, label, icon) in const [
                   ('music', 'Music', Icons.music_note_rounded),
                   ('movies', 'Movies', Icons.movie_outlined),
+                  ('anime', 'Anime', Icons.auto_awesome_rounded),
+                  ('kdrama', 'K-Drama', Icons.theater_comedy_rounded),
                   ('books', 'Books', Icons.menu_book_rounded),
                   ('podcasts', 'Podcasts', Icons.podcasts_rounded),
                   ('zunotube', 'ZunoTube', Icons.play_circle_outline_rounded),
